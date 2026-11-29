@@ -77,11 +77,20 @@
   // 글 끝 안내 링크 (UTM 으로 블로그 유입을 따로 셈)
   var CTA = {
     support: [['/diagnose', '우리 회사가 받을 수 있는 지원사업만 골라 보기 (30초 진단)'], ['/support/weekly', '이번 주 마감 지원사업 전체 보기']],
-    buying: [['/buy', '판다산다에서 중고 산업용품 둘러보기']],
-    maintenance: [['/community', '현장 고민은 판다산다 이야기 게시판에 물어보세요']],
-    disposal: [['/sell', '안 쓰는 장비, 사진 한 장으로 판다산다에 올리기']],
+    buying: [['/rfq/new', '찾는 중고 장비, 구해요에 올리면 업체들이 견적을 보내 줘요 (무료)'], ['/buy', '지금 올라온 중고 산업용품 둘러보기']],
+    maintenance: [['/rfq/new', '수리·부품이 필요하면 구해요에 올리고 업체 견적 받아 보기 (무료)']],
+    disposal: [['/liquidation', '공장 설비 한 번에 정리하기, 매입 업체 제안을 무료로 비교해요'], ['/sell', '한두 개만 팔 거면 사진 한 장으로 올리기']],
     safety: [['/support', '안전·설비 관련 정부 지원사업 보기']],
     qna: [['/community', '궁금한 건 판다산다 이야기 게시판에 물어보세요']]
+  };
+  // 글 종류에 맞춘 가입 유도 한 줄 (가입하면 그 기능 화면으로 바로 이어짐)
+  var JOIN = {
+    support: ['무료로 가입하면 우리 회사에 맞는 지원사업 마감을 미리 알려 드려요', '/diagnose'],
+    buying: ['가입하면 찾는 장비가 올라올 때 바로 알림을 받아요', '/keywords'],
+    maintenance: ['가입하면 구해요에 올리고 수리·부품 업체 견적을 받을 수 있어요', '/rfq/new'],
+    disposal: ['가입하고 설비 목록을 올리면 매입 업체들이 제안을 보내요', '/rfq/new?kind=sell'],
+    safety: ['가입하면 안전·설비 지원사업 마감을 알림으로 받아요', '/diagnose'],
+    qna: ['가입하면 현장 질문을 올리고 다른 사장님들 답을 받을 수 있어요', '/community/write']
   };
   var WEEK = ['일', '월', '화', '수', '목', '금', '토'];
   var day = function (d) { var x = new Date(d + 'T00:00:00'); return (x.getMonth() + 1) + '/' + x.getDate() + ' (' + WEEK[x.getDay()] + ')'; };
@@ -162,6 +171,8 @@
         else H.push('<p style="color:#8B95A1">[이미지 ' + n + ' 자리: ' + E(b.text) + ']</p>');
       }
     });
+    var J = JOIN[d.pillar];
+    if (J) H.push('<p><b>🐼 ' + E(J[0]) + ' 👉 <a href="' + E(link(d, '/login?mode=signup&next=' + encodeURIComponent(J[1]))) + '">30초 무료 가입하기</a></b></p>');
     H.push('<p>' + (CTA[d.pillar] || []).map(function (c) { return '👉 <a href="' + E(link(d, c[0])) + '">' + E(c[1]) + '</a>'; }).join('<br>') + '</p>');
     var src = (d.sources || []).filter(function (s) { return /^https?:\/\//.test(s.url || ''); }).slice(0, 5);
     if (src.length) H.push('<p style="font-size:13px;color:#8B95A1">참고: ' + src.map(function (s) { return '<a href="' + E(s.url) + '">' + E(s.title || '원문 보기') + '</a>'; }).join('<br>') + '</p>');

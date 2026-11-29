@@ -106,7 +106,8 @@ function captions(d, h, slides) {
   ];
   var join = ['판다산다 가입하면 (30초)', '✔ 우리 회사 맞춤 지원금 마감 알림', '✔ 사진 한 장으로 산업용품 판매 등록', '✔ 찾는 물건은 "구해요"로 업체 견적'];
   var instagram = body.concat(join, ['', '가입·전체 목록은 프로필 링크 👉 @panda_sanda_', '', HASHTAGS]).filter(function (x, i, a) { return x !== '' || a[i - 1] !== ''; }).join('\n');
-  var tLink = '\n\n30초 가입 👉 https://www.pandasanda.com/' + utm('threads');
+  // 가입 화면으로 바로 (가입하면 30초 진단으로 이어져 맞춤 지원금 마감 알림까지)
+  var tLink = '\n\n30초 무료 가입하고 맞춤 지원금 알림 받기 👉 https://www.pandasanda.com/login' + utm('threads') + '&mode=signup&next=%2Fdiagnose';
   var threads = ['📢 ' + hookLine, ''].concat(top.slice(0, 3), ['', '공장에 잠든 장비는 사진 한 장으로 판매 등록, 지원금은 맞춤 알림으로.']).join('\n');
   if ((threads + tLink).length > 500) threads = threads.slice(0, 500 - tLink.length - 1) + '…';
   return { instagram: instagram.slice(0, 2200), threads: threads + tLink };

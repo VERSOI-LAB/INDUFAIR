@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>업체 유료 서비스 한눈에 - 판다산다</title>
+<meta name="description" content="공구상·수리업체·중고기계 매입 업체를 위한 판다산다 유료 서비스. 업체 플랜(프로·비즈), 견적권, 매입 제안권, 광고를 상황별로 정리했어요. 업체 등록 후 30일은 프로 혜택 무료, 자동 결제 없음.">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .pr-hero{margin-top:16px;padding:22px 20px;border-radius:18px;background:var(--primary-light);}
+  .pr-hero h2{font-size:22px;font-weight:800;line-height:1.4;}
+  .pr-hero p{margin-top:8px;font-size:15px;line-height:1.6;color:var(--text);}
+  .pr-hero .free{display:inline-block;margin-top:12px;padding:6px 12px;border-radius:10px;background:var(--surface);font-size:14px;font-weight:800;}
+  .pr-h{margin-top:28px;font-size:18px;font-weight:800;}
+  .pr-sub{margin-top:4px;font-size:14px;color:var(--sub);line-height:1.5;}
+  .pr-card{margin-top:12px;padding:18px;border-radius:16px;border:1.5px solid var(--line);scroll-margin-top:70px;}
+  .pr-card .when{font-size:13px;font-weight:800;color:var(--sub);}
+  .pr-card h3{margin-top:4px;font-size:18px;font-weight:800;display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;}
+  .pr-card h3 span{font-size:17px;color:var(--text);}
+  .pr-card h3 small{font-size:13px;color:var(--sub);font-weight:600;}
+  .pr-card ul{margin:10px 0 0;padding:0;list-style:none;font-size:15px;line-height:1.7;}
+  .pr-card li{padding-left:18px;position:relative;}
+  .pr-card li::before{content:'✔';position:absolute;left:0;color:var(--primary);font-size:13px;}
+  .pr-card .link{display:inline-block;margin-top:10px;font-size:14px;font-weight:800;color:var(--text);text-decoration:underline;}
+  .pr-table{width:100%;margin-top:12px;border-collapse:collapse;font-size:14px;}
+  .pr-table th,.pr-table td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;}
+  .pr-table th{font-size:13px;color:var(--sub);font-weight:700;}
+  .pr-table td.n{text-align:right;white-space:nowrap;font-weight:800;}
+  .pr-table s{color:var(--hint);font-weight:600;font-size:12px;display:block;}
+  .faq details{margin-top:10px;padding:14px 16px;border-radius:14px;background:var(--bg);font-size:15px;line-height:1.6;}
+  .faq summary{font-weight:800;cursor:pointer;}
+  .faq p{margin-top:8px;color:var(--sub);}
+  .pr-cta{position:sticky;bottom:0;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent, var(--surface) 30%);}
+</style>
+</head>
+<body>
+<div class="app no-tabbar">
+  <header class="topbar"><a class="back" href="/mypage" aria-label="마이로"><i data-icon="back" data-size="24"></i></a><h1>업체 유료 서비스</h1></header>
+  <main class="page">
+    <section class="pr-hero">
+      <h2>손님은 먼저 보게, 일감은 먼저 잡게</h2>
+      <p>공구상·수리업체·중고기계 매입 업체를 위한 서비스예요. 필요한 것만 골라 계좌이체로 사면 되고, 자동 결제는 없어요. 세금계산서는 입금 확인 뒤 자동으로 발행돼요.</p>
+      <span class="free">업체 소개를 올리면 처음 30일은 프로 혜택 무료</span>
+    </section>
+
+    <h2 class="pr-h">이럴 때 쓰세요</h2>
+    <p class="pr-sub">가격은 모두 부가세 별도예요.</p>
+
+    <div class="pr-card" id="pro">
+      <div class="when">손님이 우리 업체를 먼저 보게 하고 싶다면</div>
+      <h3>프로 플랜 <span id="p-pro_1">월 3만 원</span></h3>
+      <ul>
+        <li>동네 업체 목록 맨 앞에 고정</li>
+        <li>내 물건 매일 자동 끌어올리기, 추천 물건 4개 노출</li>
+        <li>구해요 견적 30일 30건, 설비 처분 매입 제안 30일 3건</li>
+      </ul>
+    </div>
+
+    <div class="pr-card" id="biz">
+      <div class="when">구해요 견적을 많이 보내는 업체라면</div>
+      <h3>비즈 플랜 <span id="p-biz_1">월 9만 원</span></h3>
+      <ul>
+        <li>프로 플랜의 노출 혜택 전부</li>
+        <li>구해요 견적 무제한</li>
+        <li>설비 처분 매입 제안 30일 10건</li>
+      </ul>
+    </div>
+
+    <div class="pr-card" id="quote">
+      <div class="when">견적은 가끔만 보낸다면</div>
+      <h3>견적권 10장 <span id="p-quote_10">2만 원</span></h3>
+      <ul>
+        <li>무료로 보낼 수 있는 견적(30일 3건)을 다 쓴 뒤 1건에 1장</li>
+        <li>플랜 없이도 쓸 수 있고, 기간 제한 없이 남은 장수가 유지돼요</li>
+      </ul>
+      <a class="link" href="/rfq">지금 올라온 구해요 요청 보기 ›</a>
+    </div>
+
+    <div class="pr-card" id="offer">
+      <div class="when">공장 설비 매물을 먼저 잡고 싶은 매입 업체라면</div>
+      <h3>매입 제안권 3장 <span id="p-offer_3">3만 원</span></h3>
+      <ul>
+        <li>폐업·이전·설비 교체로 공장이 올린 설비 처분 요청에 매입가를 제안할 때 1건에 1장</li>
+        <li>설비 목록·사진을 보고 제안하면, 마음에 든 공장이 먼저 채팅을 걸어와요</li>
+        <li>무료 플랜은 매입 제안이 없어요. 프로는 30일 3건, 비즈는 10건이 포함돼요</li>
+      </ul>
+      <a class="link" href="/rfq?k=sell">지금 처분 중인 설비 보기 ›</a>
+    </div>
+
+    <div class="pr-card" id="ad">
+      <div class="when">공장 사장님들에게 우리 회사를 알리고 싶다면</div>
+      <h3>광고 <span>계약마다</span></h3>
+      <ul>
+        <li>정부 지원사업 목록·상세, 교육·행사 목록, 30초 진단 결과에 '광고' 표시로 1개</li>
+        <li>정해진 기간 동안 노출되고, 기간이 끝나면 자동으로 꺼져요</li>
+      </ul>
+      <a class="link" href="/ads">광고 안내·문의 ›</a>
+    </div>
+
+    <h2 class="pr-h">전체 가격표</h2>
+    <table class="pr-table" id="priceTable">
+      <thead><tr><th>상품</th><th>내용</th><th style="text-align:right">가격(부가세 별도)</th></tr></thead>
+      <tbody>
+        <tr><td>무료</td><td>견적 30일 3건, 매입 제안 없음</td><td class="n">0원</td></tr>
+        <tr><td colspan="3" style="color:var(--sub)">가격을 불러오는 중이에요</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="pr-h">자주 묻는 질문</h2>
+    <div class="faq">
+      <details><summary>어떻게 결제하나요?</summary><p>상품을 고르면 계좌번호와 입금자명 코드가 나와요. 그대로 입금하면 한국시간 오전 7시~밤 11시에는 10분 안팎으로 자동 확인돼서 바로 적용되고, 알림이 와요. 밤사이 입금은 아침에 확인돼요.</p></details>
+      <details><summary>자동으로 결제되나요?</summary><p>아니요. 플랜이 끝나기 3일 전에 알려 드리고, 연장하고 싶을 때만 다시 입금하면 돼요.</p></details>
+      <details><summary>세금계산서는요?</summary><p>입금이 확인되면 사업자 정보로 전자세금계산서가 자동 발행돼요.</p></details>
+      <details><summary>환불되나요?</summary><p>환불 기준은 <a href="/terms">이용약관</a> 제17조에 있어요. 환불을 원하시면 고객센터로 말씀해 주세요.</p></details>
+      <details><summary>업체 소개가 없으면요?</summary><p>유료 서비스는 업체 소개를 올린 분만 살 수 있어요. 아래 버튼을 누르면 업체 소개 만들기로 이어지고, 만들면 30일 프로 혜택이 바로 시작돼요.</p></details>
+    </div>
+
+    <div class="pr-cta"><a class="btn" id="ctaBtn" href="/biz/new">내 업체로 시작하기</a></div>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/js/supabase-client.js"></script>
+<script src="/js/app.js"></script>
+<script>
+// 업체 유료 서비스 안내 (가격은 billing_products 에서 읽음 — 가격을 바꾸면 여기도 따라 바뀜)
+(function () {
+  var won = function (n) { n = Number(n || 0); return n >= 10000 && n % 10000 === 0 ? (n / 10000).toLocaleString('ko-KR') + '만 원' : n.toLocaleString('ko-KR') + '원'; };
+  var DESC = { plan: function (p) { return (p.tier === 'biz' ? '비즈' : '프로') + ' 혜택 ' + p.months + '개월'; }, pack: function (p) { return p.quote_credits ? '견적 ' + p.quote_credits + '건' : '매입 제안 ' + p.offer_credits + '건'; } };
+  PS.track('pricing_view', { hash: location.hash || '' });
+
+  sb.from('billing_products').select('*').eq('active', true).in('kind', ['plan', 'pack']).order('sort').then(function (r) {
+    var rows = r.data || [];
+    if (!rows.length) return;
+    rows.forEach(function (p) {
+      var el = document.getElementById('p-' + p.code);
+      if (el) el.textContent = (p.kind === 'plan' ? '월 ' : '') + won(p.supply_amount);
+    });
+    var tb = document.querySelector('#priceTable tbody');
+    tb.innerHTML = '<tr><td>무료</td><td>견적 30일 3건, 매입 제안 없음</td><td class="n">0원</td></tr>' + rows.map(function (p) {
+      var sale = p.list_supply && p.list_supply > p.supply_amount;
+      return '<tr><td>' + PS.esc(p.name) + '</td><td>' + PS.esc((DESC[p.kind] || function () { return ''; })(p)) + '</td><td class="n">' + (sale ? '<s>' + won(p.list_supply) + '</s>' : '') + won(p.supply_amount) + '</td></tr>';
+    }).join('');
+  });
+
+  // 버튼: 로그인 안 함 → 로그인 / 업체 없음 → 업체 소개 만들기 / 업체 있음 → 그 업체의 플랜·이용권 주문
+  var cta = document.getElementById('ctaBtn');
+  PS.ready.then(async function (user) {
+    if (!user) { cta.textContent = '로그인하고 시작하기'; return; }
+    var b = await sb.from('businesses').select('id').eq('owner_id', user.id).eq('status', 'active').order('created_at').limit(1);
+    var biz = (b.data || [])[0];
+    if (biz) { cta.href = '/biz-premium?id=' + biz.id; cta.textContent = '플랜·이용권 고르기'; }
+  });
+  cta.addEventListener('click', function (e) {
+    PS.track('pricing_cta', { to: cta.getAttribute('href') });
+    if (!PS.user) { e.preventDefault(); PS.goLogin(); }
+  });
+})();
+</script>
+</body>
+</html>
