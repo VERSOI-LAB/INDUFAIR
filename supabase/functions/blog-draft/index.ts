@@ -4,7 +4,8 @@
 //     research(안전·법규만: 웹 검색으로 공식 자료 확인) → write(제목 5개·훅·본문) → review(검수, 문제 있으면 한 번 고쳐 씀) → image(AI 이미지) → ready(운영자 푸시)
 //   글 규칙(코드로도 검사): 모든 문장 "~해요"체 · 핵심 문장은 **…** (화면·복사에서 빨간 굵은 글씨) · 공백 빼고 500자 이상 · AI 이미지 1장 이상
 //
-//   { run: true }                          cron: 다음 발행일(이틀 안) 글이 없으면 만들기 + 멈춘 글 이어 가기
+//   { run: true }                          cron(매주 일요일 21시): 다음 주 월·수·금 글 중 없는 것 모두 만들기 + 멈춘 글 이어 가기
+//   { sweep: true }                        cron(매일): 멈춘 글만 이어 가기 (새 글은 만들지 않음)
 //   { make: true, date?, pillar?, topic_id? }   운영자: 그날 글을 (다시) 만들기. date 없으면 다음 발행일
 //   { continue: id, step? }                단계 이어 가기 (함수 자신 또는 운영자). step: "write" | "image" 로 다시 시작도 가능
 //   운영자 = Authorization: Bearer <로그인한 운영자(app_admins)의 토큰> 또는 <service_role 키>
@@ -169,7 +170,16 @@ const WRITER = `너는 판다산다(공구·기계 같은 산업용품을 신품
 
 반드시 지킬 것
 1. 말투: 모든 문장을 친근한 "~해요"체로 써요 (~해요, ~예요, ~이에요, ~돼요, ~거든요, ~세요, ~할까요?). "~습니다·~입니다·~합니다·~됩니다·~습니까" 같은 합쇼체는 제목·훅·본문·목록 어디에도 한 번도 쓰지 마요. 반말도 안 돼요.
-2. 제목(titles) 5개: 제목만 보고도 궁금해서 누르고 싶게 써요. 숫자, 손해 피하기("모르면 손해"), 구체적 장면("보러 가서"), 반전("진짜 이유") 가운데 2개 이상을 써요. 핵심 검색어는 앞 15자 안에, 길이는 40자 이하(32자 안팎 권장). 각 제목에 1~10 점수(score)를 매겨요. 제목이 약속한 답은 반드시 본문에 있어야 해요.
+2. 제목(titles) 5개: 목록에서 제목 한 줄만 보고도 "어? 뭐지?" 하고 꼭 눌러 보고 싶게 써요. 가장 중요한 건 호기심 간극이에요. 답이 있다는 건 분명히 알려 주되, 답 자체는 제목에서 다 말하지 않아요. 아래 기법 가운데 2개 이상을 섞어요.
+   - 구체적인 숫자 ("3가지", "10분이면", "최대 1,400만 원")
+   - 손해·위험 피하기 ("이거 모르고 샀다가", "놓치면 손해")
+   - 반전·통념 깨기 ("배터리 탓이 아니에요", "진짜 이유")
+   - 생생한 장면 ("보러 가서 이 소리 나면", "전원 넣는 순간")
+   - 독자 콕 집기 ("50인 미만 공장 사장님", "중고 선반 보러 가기 전")
+   - 질문 ("정말 380V에 꽂아도 될까요?")
+   좋은 예: "중고 선반 보러 가서 이 소리 나면 바로 돌아서세요", "지게차 배터리 겨울 방전, 범인은 배터리가 아니에요", "장비 사용료 70% 돌려받는 제조 지원금, 12월 4일 마감"
+   나쁜 예(밋밋해서 안 눌러요): "중고 선반 구매 체크리스트", "제조 지원사업 5개 정리했어요"
+   핵심 검색어는 앞 15자 안에, 길이는 40자 이하(25~32자 권장). score 는 "목록에서 눌러 볼 확률" 기준 1~10점이고, 가장 궁금한 제목이 가장 높아야 해요. 거짓·과장은 안 돼요: 제목의 약속(숫자·반전·답)은 본문에 반드시 그대로 있어야 해요.
 3. 훅(hook): 본문 첫 줄이에요. 제목의 궁금증을 한 번 더 키우는 한두 문장(80자 이하). 답을 다 말하지는 않되, 곧 알려 준다는 기대를 줘요.
 4. 답(answer): 이 주제에 대한 핵심 답을 한두 문장으로 써요. 본문 앞부분에 같은 뜻의 핵심 문장으로 들어가야 해요.
 5. 본문(blocks): 주제에 대한 답과 핵심 내용이 본문에 정확하고 구체적으로 다 들어 있어야 해요. 낚시 금지. 첫 두세 문단 안에 결론을 먼저 말하고, 그다음 이유·방법·체크리스트로 풀어요.
@@ -188,7 +198,8 @@ const REVIEWER = `너는 네이버 블로그 글 검수자예요. 아래 기준�
 2. 핵심 답·결론이 **별표** 핵심 문장으로 표시돼 있는가 (표시가 엉뚱한 문장에 있거나, 정작 답이 표시 안 됐는가)
 3. <자료>에 없는 숫자·법 내용·금액·날짜·기관을 지어냈거나 자료와 다르게 쓴 곳
 4. "~해요"체가 아닌 문장(합쇼체 "~습니다/~입니다", 반말)
-5. 낚시성 과장, 틀리거나 위험할 수 있는 현장 조언(안전 주의 누락 포함)
+5. 제목이 약속한 것이 본문에 없는 낚시, 자료에 없는 과장 수치, 틀리거나 위험할 수 있는 현장 조언(안전 주의 누락 포함). 단, 호기심을 끄는 제목(숫자·반전·장면·질문·"모르면 손해")은 본문이 그 약속을 지키면 낚시가 아니니 문제로 적지 마요. 제목을 밋밋하게 바꾸라고 하지 마요.
+6. 제목이 밋밋해서 목록에서 눌러 볼 마음이 안 드는가 (예: "○○ 체크리스트", "○○ 정리"). 그렇다면 더 궁금하게 만드는 제목 예시를 함께 적어요.
 사소한 표현 취향은 문제로 적지 마요.`;
 
 const REVIEW_SCHEMA = { type: "object", additionalProperties: false, required: ["pass", "problems"], properties: { pass: { type: "boolean" }, problems: { type: "array", items: { type: "string" } } } };
@@ -524,15 +535,22 @@ Deno.serve(async (req) => {
   const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
   if (!env("ANTHROPIC_API_KEY")) return json({ code: "no_anthropic_key", message: "Edge Function 비밀값에 ANTHROPIC_API_KEY 를 넣어 주세요" }, 500);
 
-  if (b.run === true) {
-    // 1) 내일·모레 발행일 글이 없으면 만들기
-    const date = nextSlot(kstDate(1), 1);
-    const made = date ? await createSlot(admin, date, {}) : { skipped: "no_slot" };
+  if (b.run === true || b.sweep === true) {
+    // 1) run: 내일부터 7일 안의 월·수·금 글 중 없는 것 모두 만들기 (일요일 밤에 돌면 다음 주 월·수·금)
+    //    순서대로 만들어야 수·금 묶음 돌려쓰기가 앞 글을 보고 정해짐
+    const made: Row[] = [];
+    if (b.run === true) {
+      for (let i = 1; i <= 7; i++) {
+        const date = addDays(kstDate(), i);
+        if (![1, 3, 5].includes(dow(date))) continue;
+        made.push({ date, ...(await createSlot(admin, date, {})) });
+      }
+    }
     // 2) 멈춘 글 이어 가기
     const { data: stuck } = await admin.from("blog_drafts").select("id").in("status", ["queued", "writing", "imaging"]).lt("updated_at", new Date(Date.now() - STALE_MIN * 60_000).toISOString()).limit(5);
-    const ids = [...new Set([...((made as Row).id && !(made as Row).skipped ? [(made as Row).id] : []), ...(stuck || []).map((r) => r.id)])];
+    const ids = [...new Set([...made.filter((m) => m.id && !m.skipped).map((m) => m.id), ...(stuck || []).map((r) => r.id)])];
     background(Promise.all(ids.map((id) => kick(id))));
-    return json({ ok: true, date, made, continuing: ids }, 202);
+    return json({ ok: true, made, continuing: ids }, 202);
   }
 
   if (!(await isOperator(admin, req))) return json({ code: "forbidden" }, 403);
