@@ -95,12 +95,13 @@ const score = (p: Row) => { const t = p.title || ""; if (OFF.test(t)) return -1;
 async function supportFacts(admin: SupabaseClient, slot: string) {
   const cols = "id,title,agency,executor,category,region,target,summary,apply_text,apply_end,url,posted_at";
   const [closing, fresh] = await Promise.all([
-    admin.from("support_programs").select(cols).gte("apply_end", slot).lte("apply_end", addDays(slot, 6)).order("apply_end").limit(200),
+    // 발행일 당일 마감은 빼고 (읽을 때 이미 끝났을 수 있음) 다음 날부터 7일 안 마감
+    admin.from("support_programs").select(cols).gt("apply_end", slot).lte("apply_end", addDays(slot, 7)).order("apply_end").limit(200),
     admin.from("support_programs").select(cols).gte("posted_at", addDays(slot, -8) + "T00:00:00+09:00").order("posted_at", { ascending: false }).limit(200),
   ]);
   const seen = new Set<number>();
   const all = [...(closing.data || []).map((p) => ({ ...p, kind: "이번 주 마감" })), ...(fresh.data || []).map((p) => ({ ...p, kind: "새 공고" }))]
-    .filter((p) => !seen.has(p.id) && seen.add(p.id) && score(p) >= 1)
+    .filter((p) => !seen.has(p.id) && seen.add(p.id) && score(p) >= 1 && (!p.apply_end || p.apply_end > slot))
     .sort((a, b) => score(b) - score(a) || String(a.apply_end || "9999").localeCompare(String(b.apply_end || "9999")))
     .slice(0, 12);
   if (!all.length) return null;
@@ -112,7 +113,7 @@ async function supportFacts(admin: SupabaseClient, slot: string) {
     `   내용: ${clip(p.summary, 500) || "-"}`,
     `   공고 원문: ${p.url}`,
   ].join("\n")).join("\n\n");
-  return { topic: `${slot} 주간 제조·산업 지원사업`, facts: `발행일 ${slot} 기준, 마감 ${slot} ~ ${addDays(slot, 6)} 이거나 지난 일주일 새로 올라온 공고 (기업마당 수집)\n\n${text}`, sources: all.slice(0, 5).map((p) => ({ title: p.title, url: p.url })) };
+  return { topic: `${slot} 주간 제조·산업 지원사업`, facts: `발행일 ${slot} 기준, 마감 ${addDays(slot, 1)} ~ ${addDays(slot, 7)} 이거나 지난 일주일 새로 올라온 공고 (기업마당 수집). 발행일 당일 마감 공고는 뺐어요. 글에서 마감일은 "오늘·내일" 대신 "12월 4일(목)"처럼 날짜로 써요.\n\n${text}`, sources: all.slice(0, 5).map((p) => ({ title: p.title, url: p.url })) };
 }
 
 // 이야기 게시판 질문 중 반응 있는 것을 Q&A 주제 후보로 넣어 둠 (개인정보는 글 쓸 때 뺌)
@@ -177,7 +178,7 @@ const WRITER = `너는 판다산다(공구·기계 같은 산업용품을 신품
    - 이미지 자리(type "image", text 는 그 이미지 한 줄 설명)를 1~2개, 글 흐름에 맞는 곳에 넣어요.
    - 분량: 훅 포함 공백 빼고 1,200~2,000자. 공백 빼고 800자보다 짧으면 안 돼요.
    - 마지막 문단은 자연스러운 마무리와 판다산다 안내 한 문장(광고처럼 들리지 않게). 링크 주소는 본문에 쓰지 마요(따로 붙여요).
-6. 사실: 숫자·법 조항·금액·기간·기관 이름은 <자료>에 있는 것만 써요. 자료에 없는 통계·수치·사례는 지어내지 마요. 일반적인 현장 지식은 써도 되지만, 장비마다 다른 것은 "보통", "제조사 설명서 기준으로"처럼 범위를 밝혀요. 위험한 작업은 안전 주의를 같이 써요.
+6. 사실: 숫자·법 조항·금액·기간·기관 이름은 <자료>에 있는 것만 써요. 금액은 읽기 쉽게 "만 원·억 원" 단위로 바꿔 써요 (예: 5,000천원 → 500만 원, 150,000천원 → 1억 5,000만 원). "천원" 단위는 쓰지 마요. 날짜는 "오늘·내일·이번 주" 대신 "12월 4일(목)"처럼 구체적인 날짜로 써요. 자료에 없는 통계·수치·사례는 지어내지 마요. 일반적인 현장 지식은 써도 되지만, 장비마다 다른 것은 "보통", "제조사 설명서 기준으로"처럼 범위를 밝혀요. 위험한 작업은 안전 주의를 같이 써요.
 7. image_prompts: 이미지 자리마다 하나씩, 같은 순서로. prompt 는 영어로, 한국의 작은 공장·작업장·창고 현장을 보여 주는 사실적인 사진 느낌으로 구체적으로 써요. 글자·숫자·로고·상표·간판·사람 얼굴 클로즈업은 넣지 않게 해요. alt 는 한국어 한 줄 설명.
 8. tags: 네이버 검색에 쓰일 태그 8~10개 (# 없이, 띄어쓰기 없이).
 9. sources: <자료>에서 실제로 쓴 출처(제목, 주소). 없으면 빈 배열. 지어낸 주소는 넣지 마요.`;
@@ -242,6 +243,8 @@ function check(d: Draft) {
   if (formal) problems.push(`"~습니다/~입니다" 같은 합쇼체 문장이 ${formal}곳 있어요. 모두 "~해요"체로 바꿔 주세요.`);
   if (!images || !(d.image_prompts || []).length) problems.push("이미지 자리(type image)와 image_prompts 를 1개 이상 넣어 주세요.");
   if (headings < 2) problems.push("소제목(heading)을 3개 이상 넣어 주세요.");
+  const thousands = text.match(/\d[\d,.]*\s*천\s*원/g) || [];
+  if (thousands.length) problems.push(`"${thousands[0]}"처럼 천원 단위 금액이 있어요. "500만 원"처럼 만 원·억 원 단위로 바꿔 주세요.`);
   return { ok: !problems.length, problems, chars, keys: keys.length, formal, images };
 }
 
