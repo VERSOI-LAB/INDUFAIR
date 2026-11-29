@@ -123,7 +123,7 @@
     if (r.error) { main.innerHTML = '<div class="empty"><b>불러오지 못했어요</b>' + E(r.error.message) + '</div>'; return; }
     var rows = r.data || [];
     main.innerHTML = tabsHtml() +
-      '<p class="help">월(지원사업)·수(구매 체크·정비·처분)·금(안전·법규·Q&A) 글을 전날 밤 9시에 자동으로 만들어요. 준비되면 푸시가 와요. 글을 열어 <b>본문 복사</b> → 네이버 글쓰기에 붙여 넣기 → 예약발행 하면 돼요.</p>' +
+      '<p class="help">월(지원사업)·수(구매 체크·정비·처분)·금(안전·법규·Q&A) 글을 <b>매주 일요일 밤 9시에 다음 주 3편을 한꺼번에</b> 만들어요. 준비되면 푸시가 와요. 글을 열어 <b>본문 복사</b> → 네이버 글쓰기에 붙여 넣기 → 예약발행 하면 돼요.</p>' +
       '<div class="acts"><button class="btn wide" id="makeNext">다음 발행일 글 지금 만들기</button></div>' +
       (rows.length ? rows.map(function (d) {
         return '<a class="card" href="/admin/blog?id=' + d.id + '" data-id="' + d.id + '"><div class="h"><div>' + day(d.slot_date) + ' · ' + E(PILLAR[d.pillar] || d.pillar) + '</div><span>' + badge(d.status) + '</span></div>' +
