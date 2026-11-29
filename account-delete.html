@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>계정 삭제(회원 탈퇴) 안내 - 판다산다</title>
+<meta name="description" content="판다산다 계정과 데이터를 지우는 방법을 알려 드려요. 앱·웹의 마이 › 설정 › 회원 탈퇴에서 바로 지울 수 있고, 로그인이 안 되면 고객센터로 요청할 수 있어요.">
+<link rel="canonical" href="https://www.pandasanda.com/account-delete">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .ad-steps{margin:10px 0 0;padding-left:22px;font-size:15px;line-height:1.8;}
+  .ad-box{margin-top:12px;padding:16px;border-radius:14px;background:var(--bg);font-size:15px;line-height:1.7;}
+  .ad-box b{font-weight:800;}
+</style>
+</head>
+<body>
+<div class="app no-tabbar">
+  <header class="topbar"><a class="back" href="/" aria-label="홈으로"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1>계정 삭제 안내</h1></header>
+  <main class="page legal-doc">
+    <p class="legal-date">판다산다(운영: <span class="biz-name">베르소이(VERSOI)</span>) 계정과 데이터를 지우는 방법이에요. 앱과 웹사이트가 같은 계정을 써요.</p>
+
+    <h2>1. 앱·웹에서 바로 지우기</h2>
+    <ol class="ad-steps">
+      <li>판다산다 앱 또는 <a href="/login">pandasanda.com</a>에 로그인해요.</li>
+      <li>아래 탭의 <b>마이</b> › <b>설정</b>으로 가요. (<a href="/settings">설정 바로 가기</a>)</li>
+      <li>맨 아래 <b>회원 탈퇴</b>를 누르고, 비밀번호를 한 번 더 입력한 뒤 <b>탈퇴하기</b>를 눌러요.</li>
+    </ol>
+    <p>끝나지 않은 거래(결제 후 수령 완료·정산 전)가 있으면 그 거래가 끝난 뒤에 탈퇴할 수 있어요. 카카오·구글로 가입했거나 비밀번호가 기억나지 않으면 아래 2번으로 요청해 주세요.</p>
+
+    <h2>2. 로그인이 안 될 때 요청하기</h2>
+    <div class="ad-box">
+      고객센터 전화 <b class="biz-phone">설정 화면의 고객센터</b> · 이메일 <b class="biz-email">개인정보처리방침의 고객센터</b><br>
+      가입한 이메일(또는 간편 가입한 카카오·구글 계정), 닉네임, "계정 삭제 요청"을 적어 보내 주세요. 본인 확인 뒤 <b>7일 안에</b> 지우고 결과를 알려 드려요.
+    </div>
+
+    <h2>3. 지워지는 정보</h2>
+    <ul>
+      <li>프로필(이름·닉네임, 사진, 전화번호, 동네), 로그인 정보 — 다시 로그인할 수 없게 돼요</li>
+      <li>올린 물건과 업체 소개 (목록에서 내려가요)</li>
+      <li>관심 목록, 키워드 알림, 받은 알림, 기기 알림 주소, 주소록</li>
+      <li>사업자 인증 정보, 정산 계좌 정보</li>
+      <li>업체 플랜은 끝나고, 자동으로 다시 결제되지 않아요</li>
+    </ul>
+
+    <h2>4. 법에 따라 잠시 남는 정보</h2>
+    <p>아래 정보는 법이 정한 기간 동안 따로 보관한 뒤 지워요. 이 기간에는 다른 용도로 쓰지 않아요.</p>
+    <ul>
+      <li>계약·결제와 대금 지급 기록: 5년 (전자상거래법)</li>
+      <li>소비자 불만·분쟁 처리 기록: 3년 (전자상거래법)</li>
+      <li>세금계산서 등 거래 증빙: 5년 (부가가치세법·국세기본법)</li>
+      <li>표시·광고 기록: 6개월, 접속 기록: 3개월 (전자상거래법·통신비밀보호법)</li>
+      <li>상대 회원과 나눈 채팅과 거래 기록은 상대방의 기록이기도 해서 남고, 내 이름은 '탈퇴한 회원'으로 바뀌어 보여요</li>
+    </ul>
+    <p>자세한 내용은 <a href="/privacy">개인정보처리방침</a>에 있어요.</p>
+    <div style="height:32px"></div>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/js/supabase-client.js"></script>
+<script src="/js/app.js"></script>
+<script>
+(function () {
+  if (!window.PS || !PS.BIZ) return;
+  var set = function (cls, v, href) {
+    document.querySelectorAll('.' + cls).forEach(function (el) {
+      if (!v) return;
+      if (href) { el.innerHTML = '<a href="' + href + '">' + PS.esc(v) + '</a>'; } else { el.textContent = v; }
+    });
+  };
+  set('biz-name', PS.BIZ.name);
+  set('biz-phone', PS.BIZ.phone, PS.BIZ.phone && 'tel:' + PS.BIZ.phone.replace(/[^0-9]/g, ''));
+  set('biz-email', PS.BIZ.email, PS.BIZ.email && 'mailto:' + PS.BIZ.email + '?subject=' + encodeURIComponent('[판다산다] 계정 삭제 요청'));
+})();
+</script>
+</body>
+</html>
