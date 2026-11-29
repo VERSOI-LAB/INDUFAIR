@@ -134,8 +134,17 @@
   }
 
   // ---- 본문 HTML (미리보기·복사 같은 것) ----
-  function inline(s) { // **핵심 문장** → 빨간 굵은 글씨
-    return E(s).replace(/\*\*([^*\n]+?)\*\*/g, '<b><span style="color:' + RED + '">$1</span></b>');
+  // 본문 속 링크 → 글자 링크: [글자](주소) 는 그 글자로, 주소만 있으면 "여기" 로 (조사 앞 띄어쓰기도 붙임)
+  function linkify(h) {
+    h = h.replace(/\[([^\]\n]{1,40})\]\((https?:\/\/[^\s)]+)\)/g, function (_, t, u) { return '<a href="' + u + '">' + t + '</a>'; });
+    h = h.replace(/(^|[^"'=>])(https?:\/\/[^\s<]+)/g, function (_, pre, u) {
+      var tail = (u.match(/[.,)]+$/) || [''])[0];
+      return pre + '<a href="' + u.slice(0, u.length - tail.length) + '">여기</a>' + tail;
+    });
+    return h.replace(/<\/a> (?=(에서|예요|이에요|으로|로|를|을|에)(?![가-힣]))/g, '</a>');
+  }
+  function inline(s) { // **핵심 문장** → 빨간 굵은 글씨, 주소 → 글자 링크
+    return linkify(E(s).replace(/\*\*([^*\n]+?)\*\*/g, '<b><span style="color:' + RED + '">$1</span></b>'));
   }
   function link(d, path) { return SITE + path + (path.indexOf('?') < 0 ? '?' : '&') + 'utm_source=naver_blog&utm_medium=content&utm_campaign=blog_' + d.slot_date + '_' + d.pillar; }
   function bodyHtml(d) {
@@ -155,12 +164,13 @@
     });
     H.push('<p>' + (CTA[d.pillar] || []).map(function (c) { return '👉 <a href="' + E(link(d, c[0])) + '">' + E(c[1]) + '</a>'; }).join('<br>') + '</p>');
     var src = (d.sources || []).filter(function (s) { return /^https?:\/\//.test(s.url || ''); }).slice(0, 5);
-    if (src.length) H.push('<p style="font-size:13px;color:#8B95A1">참고: ' + src.map(function (s) { return E(s.title || s.url) + ' (' + E(s.url) + ')'; }).join('<br>') + '</p>');
+    if (src.length) H.push('<p style="font-size:13px;color:#8B95A1">참고: ' + src.map(function (s) { return '<a href="' + E(s.url) + '">' + E(s.title || '원문 보기') + '</a>'; }).join('<br>') + '</p>');
     return H.join('\n');
   }
   function bodyPlain(d) {
     var tmp = document.createElement('div'); tmp.innerHTML = bodyHtml(d).replace(/<br>/g, '\n').replace(/<\/(p|h3)>/g, '\n\n');
     tmp.querySelectorAll('img').forEach(function (im, i) { im.replaceWith('[이미지 ' + (i + 1) + ']'); });
+    tmp.querySelectorAll('a').forEach(function (a) { a.replaceWith(a.textContent + ' (' + a.getAttribute('href') + ')'); }); // 글자만 복사할 때는 주소를 괄호로
     return tmp.textContent.replace(/\n{3,}/g, '\n\n').trim();
   }
   async function copyHtml(html, plain, el) {
