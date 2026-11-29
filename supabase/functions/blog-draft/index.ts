@@ -4,8 +4,8 @@
 //     research(안전·법규만: 웹 검색으로 공식 자료 확인) → write(제목 5개·훅·본문) → review(검수, 문제 있으면 한 번 고쳐 씀) → image(AI 이미지) → ready(운영자 푸시)
 //   글 규칙(코드로도 검사): 모든 문장 "~해요"체 · 핵심 문장은 **…** (화면·복사에서 빨간 굵은 글씨) · 공백 빼고 500자 이상 · AI 이미지 1장 이상
 //
-//   { run: true }                          cron(매주 일요일 21시): 다음 주 월·수·금 글 중 없는 것 모두 만들기 + 멈춘 글 이어 가기
-//   { sweep: true }                        cron(매일): 멈춘 글만 이어 가기 (새 글은 만들지 않음)
+//   { run: true }                          cron(매주 토요일 09시): 다음 주 월·수·금 글 중 없는 것 모두 만들기 + 멈춘 글 이어 가기
+//   { sweep: true }                        cron(3시간마다): 멈춘 글만 이어 가기 (새 글은 만들지 않음)
 //   { make: true, date?, pillar?, topic_id? }   운영자: 그날 글을 (다시) 만들기. date 없으면 다음 발행일
 //   { continue: id, step? }                단계 이어 가기 (함수 자신 또는 운영자). step: "write" | "image" 로 다시 시작도 가능
 //   운영자 = Authorization: Bearer <로그인한 운영자(app_admins)의 토큰> 또는 <service_role 키>
@@ -536,7 +536,7 @@ Deno.serve(async (req) => {
   if (!env("ANTHROPIC_API_KEY")) return json({ code: "no_anthropic_key", message: "Edge Function 비밀값에 ANTHROPIC_API_KEY 를 넣어 주세요" }, 500);
 
   if (b.run === true || b.sweep === true) {
-    // 1) run: 내일부터 7일 안의 월·수·금 글 중 없는 것 모두 만들기 (일요일 밤에 돌면 다음 주 월·수·금)
+    // 1) run: 내일부터 7일 안의 월·수·금 글 중 없는 것 모두 만들기 (토요일에 돌면 다음 주 월·수·금)
     //    순서대로 만들어야 수·금 묶음 돌려쓰기가 앞 글을 보고 정해짐
     const made: Row[] = [];
     if (b.run === true) {
