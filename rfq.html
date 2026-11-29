@@ -77,6 +77,7 @@
 <div class="app">
   <header class="topbar"><a class="back" id="back" href="/buy" aria-label="뒤로"><i data-icon="back" data-size="24"></i></a><h1 id="barTitle">구해요</h1></header>
   <main class="page" id="main"></main>
+  <div id="rfqAd" style="padding:0 16px 24px"></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="/js/supabase-client.js"></script>
@@ -374,5 +375,6 @@
   else list();
 })();
 </script>
+<script>if (window.PS && PS.renderAd && location.pathname.replace(/\/$/, '') === '/rfq' && !/[?&](id|mine)=/.test(location.search)) PS.renderAd('rfq_list', document.getElementById('rfqAd'));</script>
 </body>
 </html>

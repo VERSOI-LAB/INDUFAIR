@@ -48,7 +48,7 @@
   var money = function (n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; };
   var dt = function (iso) { if (!iso) return '-'; var d = new Date(iso); return (d.getMonth() + 1) + '.' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
   var E = PS.esc;
-  var PLACE = { support_list: '지원사업 목록', support_detail: '지원사업 상세', events: '교육·행사 목록', diagnose: '30초 진단 결과' };
+  var PLACE = { home: '홈 (방금 올라온 물건 위)', buy_list: '산다 목록', product_detail: '물건 상세', rfq_list: '구해요 목록', support_list: '지원사업 목록', support_detail: '지원사업 상세', events: '교육·행사 목록', diagnose: '30초 진단 결과' };
   var INV = { pending: '발행 대기', issued: '발행됨', failed: '발행 실패', canceled: '발행 안 함(전액 환불)' };
 
   async function fn(body) {
@@ -139,7 +139,7 @@
   }
 
   function adFormHtml(a) {
-    a = a || { placement: 'support_list', cta: '자세히 보기', status: 'draft' };
+    a = a || { placement: 'home', cta: '자세히 보기', status: 'draft' };
     var f = function (k, label, ph, type) { return '<label>' + label + '<input class="input" name="' + k + '" type="' + (type || 'text') + '" value="' + E(a[k] || '') + '" placeholder="' + E(ph || '') + '"></label>'; };
     return '<form class="ad" id="adF"><input type="hidden" name="id" value="' + E(a.id || '') + '">' +
       f('advertiser', '광고주', '예) ○○세무회계') +

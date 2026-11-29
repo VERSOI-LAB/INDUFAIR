@@ -230,7 +230,7 @@
       '<div class="stats">채팅 ' + (p.inquiry_count || 0) + ' · 찜 ' + (p.like_count || 0) + ' · 조회 ' + (p.view_count || 0) +
         (PS.user && PS.user.id === p.seller_profile_id ? '' : ' · <button type="button" id="reportSeller" style="color:var(--sub);text-decoration:underline;font-size:inherit">판매자 신고</button>') + '</div>' +
       PS.seoLinksHtml(p) +
-      '<div id="recs"></div>';
+      '<div id="productAd"></div><div id="recs"></div>';
   }
 
   async function renderBar() {
@@ -357,6 +357,8 @@
     if (sellerItems.length) html += '<section class="rec"><h2><span>' + PS.esc(seller.name || '판매자') + '님의 판매 물품</span>' +
       '<a href="' + PS.profileUrl(p.seller_profile_id) + '" aria-label="전체 보기">' + PS.icon('chevron', 22) + '</a></h2>' +
       '<div class="grid">' + sellerItems.map(PS.cardHtml).join('') + '</div></section>';
+    var adBox = document.getElementById('productAd');
+    if (adBox && PS.renderAd && !adBox.dataset.done) { adBox.dataset.done = '1'; PS.renderAd('product_detail', adBox); }
     var box = document.getElementById('recs');
     if (box) box.innerHTML = html;
   }
