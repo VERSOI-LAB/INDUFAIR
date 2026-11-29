@@ -1338,8 +1338,20 @@
     try {
       if (/[?&]app=android\b/.test(location.search) || /^android-app:\/\/com\.pandasanda\.app/.test(document.referrer)) sessionStorage.setItem('ps_app', 'android');
       return sessionStorage.getItem('ps_app');
-    } catch (e) { return null; }
+    } catch (e) { return /^android-app:\/\/com\.pandasanda\.app/.test(document.referrer) ? 'android' : null; }
   })();
+  // 안드로이드 앱(Play 스토어): Google Play 결제 정책 때문에 업체 플랜·이용권 구매 화면과 가격 안내를 숨긴다 (웹사이트에서는 그대로)
+  //   링크는 app.css 의 html.no-pay 규칙으로 숨기고, 주소로 직접 들어오면 안내만 보여 준다
+  PS.noPay = PS.inApp === 'android';
+  if (PS.noPay) {
+    document.documentElement.classList.add('no-pay');
+    if (/^\/(pricing|biz-premium)(\.html)?\/?$/.test(location.pathname)) {
+      var npApp = document.querySelector('.app');
+      if (npApp) npApp.innerHTML = '<header class="topbar"><a class="back" href="/my-biz" aria-label="업체 소개 관리로">' + PS.icon('back', 24) + '</a><h1>업체 서비스</h1></header>' +
+        '<main class="page"><div class="empty" style="padding:48px 0"><b>이 화면은 앱에서 열 수 없어요</b><span>업체 소개, 견적·매입 제안 보내기는 앱에서 그대로 쓸 수 있어요.</span></div>' +
+        '<a class="btn" href="/my-biz">업체 소개 관리로</a></main>';
+    }
+  }
   PS.isStandalone = function () {
     return !!PS.inApp || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   };
