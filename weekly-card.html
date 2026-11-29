@@ -123,6 +123,7 @@
     L.push('');
     L.push('▶ 전체 목록: ' + link('/support/weekly', src));
     L.push('▶ 우리 회사가 신청할 수 있는 공고만 보기 (30초 진단): ' + link('/diagnose', src));
+    L.push('▶ 30초 무료 가입하면 맞춤 지원금 마감을 알림으로 받아요: ' + link('/login?mode=signup&next=%2Fdiagnose', src));
     L.push('');
     L.push('※ 기업마당(bizinfo.go.kr) 공고를 정리한 것이에요. 신청 자격과 서류는 공고 원문에서 꼭 확인해 주세요.');
     return L.join('\n');
@@ -131,7 +132,8 @@
     var top = data.closing.slice(0, 3).map(function (p) { return '· [' + dday(p) + '] ' + p.title; }).join('\n');
     return '📢 ' + data.week.label + ' 마감 임박 지원사업 ' + data.closing.length + '건\n\n' + (top || '이번 주 마감 공고는 없어요.') +
       (data.closing.length > 3 ? '\n외 ' + (data.closing.length - 3) + '건' : '') + '\n\n전체 보기 👉 ' + link('/support/weekly', 'kakao_channel') +
-      '\n우리 회사 맞춤 진단 👉 ' + link('/diagnose', 'kakao_channel');
+      '\n우리 회사 맞춤 진단 👉 ' + link('/diagnose', 'kakao_channel') +
+      '\n무료 가입하고 마감 알림 받기 👉 ' + link('/login?mode=signup&next=%2Fdiagnose', 'kakao_channel');
   }
 
   document.addEventListener('click', async function (e) {
