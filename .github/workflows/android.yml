@@ -56,6 +56,18 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "out/pandasanda-${VERSION_CODE}.apk"
           cp app/build/outputs/bundle/release/app-release.aab "out/pandasanda-${VERSION_CODE}.aab"
 
+      # 서명 키 지문(SHA-256)을 실행 요약에 적고, 사이트의 /.well-known/assetlinks.json 에 들어 있는지 확인 (지문은 비밀이 아님)
+      - name: 서명 키 지문 확인
+        if: env.HAS_KEY == 'true'
+        run: |
+          FP=$(keytool -list -v -keystore "$KEYSTORE_FILE" -alias "$KEY_ALIAS" -storepass "$KEYSTORE_PASSWORD" | grep 'SHA256:' | head -1 | sed 's/.*SHA256: *//')
+          echo "서명 키 SHA-256: $FP"
+          {
+            echo "### 서명 키 SHA-256"
+            echo "\`$FP\`"
+            if grep -q "$FP" ../.well-known/assetlinks.json; then echo "assetlinks.json 에 들어 있어요 ✅"; else echo "⚠️ assetlinks.json 에 없는 지문이에요. 이 지문을 assetlinks.json 에 넣어야 앱에 주소창이 안 보여요"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: 빌드 (테스트용, 서명 키 없음)
         if: env.HAS_KEY != 'true'
         run: |
