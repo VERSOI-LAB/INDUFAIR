@@ -19,6 +19,8 @@
   .badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:8px;background:#E8E8E8;}
   .badge.ready{background:#E6F7EC;color:#167A3A;} .badge.failed{background:#FFF0EF;color:#E5443A;}
   .badge.published{background:#EAF2FE;color:#2F5BD3;} .badge.work{background:#FFF6DB;color:#8A6200;}
+  .cat{display:inline-block;font-size:13px;font-weight:800;padding:2px 10px;border-radius:8px;background:#EAF2FE;color:#2F5BD3;}
+  .catrow{margin-top:8px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
   .none{padding:28px 0;text-align:center;color:var(--sub);font-size:15px;}
   h2.t{font-size:17px;font-weight:800;margin-top:24px;}
   .titles label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;margin-top:6px;border:1.5px solid var(--line);border-radius:12px;font-size:15px;line-height:1.45;font-weight:700;}
@@ -68,6 +70,9 @@
   var SITE = 'https://www.pandasanda.com';
   var RED = '#FF0000';
   var PILLAR = { support: '지원사업', buying: '중고 구매 체크', maintenance: '고장·정비', disposal: '처분·폐업', safety: '안전·법규', qna: '현장 Q&A' };
+  // 네이버 블로그 카테고리 (블로그 관리 › 카테고리 관리에 같은 이름으로 만들어 둠)
+  var CATEGORY = { support: '정부지원사업', buying: '중고 장비 노하우 › 중고 구매 체크', maintenance: '중고 장비 노하우 › 고장·정비', disposal: '중고 장비 노하우 › 장비 처분·폐업', safety: '산업안전·법규', qna: '현장 Q&A' };
+  var catHtml = function (p) { return CATEGORY[p] ? '<span class="cat">' + E(CATEGORY[p]) + '</span>' : ''; };
   var STATUS = { queued: ['대기', 'work'], writing: ['쓰는 중', 'work'], imaging: ['이미지 만드는 중', 'work'], ready: ['준비됨', 'ready'], failed: ['실패', 'failed'], published: ['발행함', 'published'], skipped: ['건너뜀', ''] };
   // 글 끝 안내 링크 (UTM 으로 블로그 유입을 따로 셈)
   var CTA = {
@@ -122,7 +127,7 @@
       '<div class="acts"><button class="btn wide" id="makeNext">다음 발행일 글 지금 만들기</button></div>' +
       (rows.length ? rows.map(function (d) {
         return '<a class="card" href="/admin/blog?id=' + d.id + '" data-id="' + d.id + '"><div class="h"><div>' + day(d.slot_date) + ' · ' + E(PILLAR[d.pillar] || d.pillar) + '</div><span>' + badge(d.status) + '</span></div>' +
-          '<div style="margin-top:4px">' + E(pickedTitle(d)) + '</div>' +
+          '<div style="margin-top:4px">' + E(pickedTitle(d)) + '</div>' + '<div class="m">카테고리 ' + catHtml(d.pillar) + '</div>' +
           (d.status === 'failed' && d.error ? '<div class="err">' + E(d.error) + '</div>' : '') + '</a>';
       }).join('') : '<div class="none">아직 만든 글이 없어요</div>');
     if (rows.some(function (d) { return /queued|writing|imaging/.test(d.status); })) timer = setTimeout(route, 15000);
@@ -181,6 +186,7 @@
     var ready = (d.blocks || []).length > 0;
     main.innerHTML =
       '<div class="card" style="margin-top:16px"><div class="h"><div>' + day(d.slot_date) + ' · ' + E(PILLAR[d.pillar] || d.pillar) + '</div><span>' + badge(d.status) + '</span></div>' +
+      '<div class="catrow">네이버 카테고리 ' + catHtml(d.pillar) + '</div>' +
       '<div class="m">주제: ' + E(d.topic || '-') + '</div>' +
       (working ? '<div class="m">' + E(step) + '… 보통 3~6분 걸려요. 화면은 자동으로 새로 고쳐져요.</div>' : '') +
       (d.error ? '<div class="err">' + E(d.error) + '</div>' : '') +
@@ -196,7 +202,7 @@
           '<button class="btn white" data-act="saveImgs">이미지 저장 (' + (d.images || []).length + '장)</button>' +
           '<button class="btn gray wide" data-act="copyPlain">글자만 복사 (서식이 안 붙을 때)</button>' +
         '</div>' +
-        '<p class="help">네이버 글쓰기에 붙여 넣은 뒤 이미지가 빠졌으면, 저장한 이미지를 [이미지 자리]에 끌어다 넣어 주세요. 빨간 굵은 글씨가 핵심 문장이에요. 태그는 글쓰기 아래 태그 칸에 붙여 넣으세요.</p>' +
+        '<p class="help">발행할 때 위의 <b>네이버 카테고리</b>를 골라 주세요. 붙여 넣은 뒤 이미지가 빠졌으면, 저장한 이미지를 [이미지 자리]에 끌어다 넣어 주세요. 빨간 굵은 글씨가 핵심 문장이에요. 태그는 글쓰기 아래 태그 칸에 붙여 넣으세요.</p>' +
         '<div class="stats"><span>공백 빼고 ' + (d.char_count || rule.chars || '-') + '자</span><span>핵심 문장 ' + (rule.keys != null ? rule.keys : '-') + '개</span><span>이미지 ' + (d.images || []).length + '장</span>' +
           (c.review ? '<span>검수 ' + (c.review.pass ? '통과' : '고쳐 씀') + '</span>' : '') + '</div>' +
         '<h2 class="t">미리보기</h2><div class="preview" id="preview">' + bodyHtml(d) + '</div>' +
