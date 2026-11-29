@@ -1,4 +1,6 @@
 /* 판다산다 — 산업용품 당근마켓. 모바일 우선, 토스+당근 스타일 */
+/* 안드로이드 앱(Play 스토어): 업체 플랜·이용권 구매로 가는 링크 숨김 (js/app.js 의 PS.noPay) */
+html.no-pay a[href^="/pricing"], html.no-pay a[href^="/biz-premium"]{display:none!important;}
 /* 사이트 글꼴: 나눔스퀘어 라운드 (NAVER, SIL OFL 1.1). 굵기 3개만 씀: 400·500 → R, 600·700 → B, 800·900 → EB */
 @font-face{font-family:"NanumSquareRound";src:url("/fonts/NanumSquareRoundR.woff2") format("woff2");font-weight:100 500;font-display:swap;}
 @font-face{font-family:"NanumSquareRound";src:url("/fonts/NanumSquareRoundB.woff2") format("woff2");font-weight:600 700;font-display:swap;}

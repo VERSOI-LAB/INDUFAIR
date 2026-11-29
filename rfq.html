@@ -114,7 +114,7 @@
         return '<a class="chip' + (c === cat ? ' on' : '') + '" href="' + qs(kind, c) + '">' + (c || '전체') + '</a>';
       }).join('') + '</div>' +
       '<div id="rqList"><div class="skeleton" style="height:70px;margin-top:12px"></div><div class="skeleton" style="height:70px;margin-top:12px"></div></div>' +
-      '<p style="margin-top:20px;font-size:13px;color:var(--hint);line-height:1.6">업체는 ' + (sell ? '매입 제안을 보낼 수 있어요 (프로 플랜 30일 3건, 비즈 10건, 그 밖에는 매입 제안권)' : '견적을 보낼 수 있어요 (무료 30일 3건, 프로 30건, 비즈 무제한)') + '. 올린 분의 연락처는 공개되지 않고, 마음에 드는 ' + (sell ? '제안' : '견적') + '이 있으면 올린 분이 채팅을 시작해요. <a href="/pricing#' + (sell ? 'offer' : 'quote') + '" style="font-weight:700;text-decoration:underline">업체 요금 안내</a></p>' +
+      '<p style="margin-top:20px;font-size:13px;color:var(--hint);line-height:1.6">업체는 ' + (sell ? '매입 제안을 보낼 수 있어요' + (PS.noPay ? '' : ' (프로 플랜 30일 3건, 비즈 10건, 그 밖에는 매입 제안권)') : '견적을 보낼 수 있어요' + (PS.noPay ? '' : ' (무료 30일 3건, 프로 30건, 비즈 무제한)')) + '. 올린 분의 연락처는 공개되지 않고, 마음에 드는 ' + (sell ? '제안' : '견적') + '이 있으면 올린 분이 채팅을 시작해요. <a href="/pricing#' + (sell ? 'offer' : 'quote') + '" style="font-weight:700;text-decoration:underline">업체 요금 안내</a></p>' +
       '<div style="height:24px"></div>';
     var q = sb.from('rfq_requests').select('id,kind,title,category,region,quantity,budget,reason,status,quote_count,expires_at,created_at')
       .eq('kind', kind).eq('status', 'open').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(50);
@@ -290,8 +290,11 @@
     } else if (v.role === 'seller' && r.status === 'open') {
       var qt = v.quota, TN = { free: '무료', pro: '프로', biz: '비즈' }, ticket = S ? '매입 제안권' : '견적권';
       var planHref = '/biz-premium?id=' + encodeURIComponent(qt.business_id);
-      if (qt.left === 0 && !qt.credits) {
-        html += '<div class="box" style="background:var(--primary-light);border-color:var(--primary)"><h3>' +
+      if (qt.left === 0 && !qt.credits && PS.noPay) {
+        html += '<div class="box"><h3>지금은 ' + PS.esc(qt.business_name) + '(으)로 ' + W.quote + '을 보낼 수 없어요</h3>' +
+          '<p>' + (qt.limit ? '최근 30일 동안 보낼 수 있는 ' + W.quote + ' ' + qt.limit + '건을 다 썼어요. 30일이 지나면 다시 보낼 수 있어요.' : '이 업체는 아직 ' + W.quote + '을 보낼 수 없어요.') + '</p></div>';
+      } else if (qt.left === 0 && !qt.credits) {
+        html +='<div class="box" style="background:var(--primary-light);border-color:var(--primary)"><h3>' +
             (qt.limit ? '최근 30일 ' + TN[qt.tier] + ' 플랜 ' + W.quote + ' ' + qt.limit + '건을 다 썼어요' : W.quote + '은 프로·비즈 플랜이나 ' + ticket + '으로 보낼 수 있어요') + '</h3>' +
           '<p>' + (S ? '프로 플랜(월 3만 원, 부가세 별도)은 매입 제안 30일 3건, 비즈는 10건이에요. 플랜 없이 매입 제안권 3장(3만 원, 부가세 별도)으로도 보낼 수 있어요.'
                      : '프로 플랜(월 3만 원, 부가세 별도)은 견적 30일 30건, 비즈는 무제한이에요. 플랜 없이 견적권 10장(2만 원, 부가세 별도)으로도 보낼 수 있어요.') + '</p>' +
