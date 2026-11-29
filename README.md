@@ -101,7 +101,7 @@ python3 dev-server.py   # http://localhost:8743 (vercel.json 의 clean URL 흉�
 
 설정
 1. 마이그레이션 실행 (표, `blog-images` 공개 저장소, cron, 처음 주제)
-2. Edge Function 비밀값: `ANTHROPIC_API_KEY`(이미 있으면 그대로) + 이미지 키 **둘 중 하나**: `OPENAI_API_KEY`(gpt-image-1, `OPENAI_IMAGE_MODEL` 로 변경) 또는 `GEMINI_API_KEY`(`GEMINI_IMAGE_MODEL`, 기본 gemini-2.5-flash-image). 푸시는 채팅 알림의 VAPID 키를 같이 씀
+2. Edge Function 비밀값: `ANTHROPIC_API_KEY`(이미 있으면 그대로) + 이미지 키 **하나**: 무료 `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`(Workers AI FLUX.1 schnell, 하루 무료 한도 안, 토큰 권한은 Workers AI 읽기·편집), 또는 유료 `OPENAI_API_KEY`(gpt-image-1, `OPENAI_IMAGE_MODEL` 로 변경) 또는 `GEMINI_API_KEY`(`GEMINI_IMAGE_MODEL`, 기본 gemini-2.5-flash-image). 푸시는 채팅 알림의 VAPID 키를 같이 씀
 3. `supabase functions deploy blog-draft --no-verify-jwt`
 4. 확인: `/admin/blog` › "다음 발행일 글 지금 만들기" (3~6분 걸림). 함수 실행 시간 제한(무료 150초)에 걸리면 함수 로그에 남고 cron 이 이어 감
 

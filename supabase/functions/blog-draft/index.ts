@@ -9,7 +9,8 @@
 //   { continue: id, step? }                단계 이어 가기 (함수 자신 또는 운영자). step: "write" | "image" 로 다시 시작도 가능
 //   운영자 = Authorization: Bearer <로그인한 운영자(app_admins)의 토큰> 또는 <service_role 키>
 // 비밀값: ANTHROPIC_API_KEY (글)
-//         OPENAI_API_KEY (이미지, 기본 gpt-image-1 — OPENAI_IMAGE_MODEL 로 바꿀 수 있음) 또는 GEMINI_API_KEY (GEMINI_IMAGE_MODEL, 기본 gemini-2.5-flash-image)
+//         이미지 (있는 것 하나): CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (무료 — Workers AI FLUX.1 schnell, 하루 무료 한도 안에서)
+//         또는 OPENAI_API_KEY (유료, 기본 gpt-image-1 — OPENAI_IMAGE_MODEL 로 바꿀 수 있음) 또는 GEMINI_API_KEY (GEMINI_IMAGE_MODEL, 기본 gemini-2.5-flash-image)
 //         VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (준비되면 운영자에게 푸시, 채팅 알림과 같음)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
@@ -296,9 +297,20 @@ async function review(row: Row) {
 }
 
 // ---- 이미지 ----
-const STYLE = " Photorealistic editorial photograph, natural light, shot in a real small Korean factory or workshop, realistic tools and machines, clean composition, 3:2 landscape. Absolutely no text, letters, numbers, signs, logos, brand names or watermarks. No close-up faces.";
+const STYLE = " Photorealistic editorial photograph, natural light, shot in a real small Korean factory or workshop, realistic tools and machines, clean composition. Absolutely no text, letters, numbers, signs, logos, brand names or watermarks. No close-up faces.";
 async function genImage(prompt: string): Promise<{ bytes: Uint8Array; type: string }> {
   const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  if (env("CLOUDFLARE_ACCOUNT_ID") && env("CLOUDFLARE_API_TOKEN")) {
+    // Workers AI 무료 한도(하루 10,000 뉴런) 안에서 동작. 1024×1024 JPEG
+    const model = env("CLOUDFLARE_IMAGE_MODEL") || "@cf/black-forest-labs/flux-1-schnell";
+    const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env("CLOUDFLARE_ACCOUNT_ID")}/ai/run/${model}`, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + env("CLOUDFLARE_API_TOKEN") },
+      body: JSON.stringify({ prompt: (prompt + STYLE).slice(0, 2000), steps: 8 }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j?.result?.image) throw new Error("Cloudflare 이미지 " + r.status + " " + clip(j?.errors?.[0]?.message, 200));
+    return { bytes: b64(j.result.image), type: "image/jpeg" };
+  }
   if (env("OPENAI_API_KEY")) {
     const r = await fetch("https://api.openai.com/v1/images/generations", {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + env("OPENAI_API_KEY") },
@@ -320,7 +332,7 @@ async function genImage(prompt: string): Promise<{ bytes: Uint8Array; type: stri
     if (!r.ok || !part) throw new Error("Gemini 이미지 " + r.status + " " + clip(j?.error?.message, 200));
     return { bytes: b64(part.inlineData.data), type: part.inlineData.mimeType || "image/png" };
   }
-  throw new Error("이미지 만들 키가 없어요. Edge Function 비밀값에 OPENAI_API_KEY 또는 GEMINI_API_KEY 를 넣어 주세요");
+  throw new Error("이미지 만들 키가 없어요. Edge Function 비밀값에 CLOUDFLARE_ACCOUNT_ID·CLOUDFLARE_API_TOKEN(무료) 또는 OPENAI_API_KEY 를 넣어 주세요");
 }
 
 // ---- 푸시 ----
@@ -533,7 +545,8 @@ Deno.serve(async (req) => {
     const date = typeof b.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : nextSlot(kstDate(1), 7);
     if (!date) return json({ code: "no_slot" }, 400);
     const pillar = typeof b.pillar === "string" && b.pillar in PILLAR ? b.pillar as Pillar : undefined;
-    const made = await createSlot(admin, date, { pillar, topicId: b.topic_id ? Number(b.topic_id) : undefined, replace: true });
+    // 날짜를 준 경우(다른 주제로 바꾸기)만 덮어씀. "다음 발행일 글 만들기"는 이미 있으면 그대로 둠
+    const made = await createSlot(admin, date, { pillar, topicId: b.topic_id ? Number(b.topic_id) : undefined, replace: typeof b.date === "string" });
     if ((made as Row).id && !(made as Row).skipped) background(kick((made as Row).id));
     return json({ ok: true, date, made }, 202);
   }
