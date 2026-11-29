@@ -114,6 +114,7 @@
       <a class="info-all" id="infoAll" href="/support">지원사업 전체 보기 ›</a>
     </section>
 
+    <div id="homeAd"></div>
     <h2 class="sec-title">방금 올라온 물건</h2>
     <div class="list" id="recentGrid"></div>
     <div class="more" id="moreWrap" hidden><button class="btn white small" id="moreBtn">더 보기</button></div>
@@ -213,5 +214,6 @@
   })();
 })();
 </script>
+<script>if (window.PS && PS.renderAd) PS.renderAd('home', document.getElementById('homeAd'));</script>
 </body>
 </html>

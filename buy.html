@@ -194,6 +194,7 @@
             <button type="button" role="tab" data-s="near" aria-selected="false">가까운순</button>
           </div>
         </div>
+        <div id="buyAd"></div>
         <div class="list" id="list"><div class="skeleton" style="height:108px;margin:16px 0"></div></div>
       </section>
     </div>
@@ -706,5 +707,6 @@
   })();
 })();
 </script>
+<script>if (window.PS && PS.renderAd) PS.renderAd('buy_list', document.getElementById('buyAd'));</script>
 </body>
 </html>
