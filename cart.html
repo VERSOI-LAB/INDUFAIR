@@ -50,7 +50,7 @@
 <script src="/js/app.js"></script>
 <script>
 (function () {
-  if (PS.safePayOffPage()) return; // 안전결제 꺼짐: 채팅 직거래 안내만
+  if (PS.safePayOffPage()) return; // 안전결제 꺼짐: 안내만
   var $ = function (id) { return document.getElementById(id); };
   var products = {};
   var names = {}, mins = {}, pays = {}; // pays: 안전결제 판매자 여부
@@ -81,7 +81,7 @@
     if (!p) return null;
     var opts = PS.options(p);
     var price = opts.length ? (x.opt != null && opts[x.opt] ? PS.optionPrice(p, x.opt) : 0) : p.price;
-    var bad = !pays[p.seller_profile_id] ? '채팅으로 거래하는 물건이에요' : p.status !== 'selling' ? (PS.STATUS[p.status] || '판매 종료') : !(price > 0) ? '가격 협의' : opts.length && (x.opt == null || !opts[x.opt]) ? '규격을 다시 골라 주세요' : '';
+    var bad = !pays[p.seller_profile_id] ? '결제 준비 중인 판매자예요' : p.status !== 'selling' ? (PS.STATUS[p.status] || '판매 종료') : !(price > 0) ? '가격 준비 중' : opts.length && (x.opt == null || !opts[x.opt]) ? '규격을 다시 골라 주세요' : '';
     return { x: x, p: p, price: price, qty: x.qty, fee: p.shipping_fee || 0, bad: bad, opt: opts.length && opts[x.opt] ? opts[x.opt].name : '' };
   }
 

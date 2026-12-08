@@ -74,7 +74,7 @@ function hooks(d) {
   if (d.freshInd >= 5) list.push({ key: 'fresh', lines: ['이번 주 새로 나온', '제조·산업 지원사업', d.freshInd + '건'], hi: 2, sub: '우리 공장에 맞는 건 몇 개일까?', sticker: 'curious' });
   if (d.picks.length >= 2) list.push({ key: 'idle', lines: ['공장 구석', '안 쓰는 장비,', '돈이 됩니다'], hi: 2, sub: '사진 한 장이면 판매 등록 끝', sticker: 'carry' });
   if (d.closingInd >= 1) list.push({ key: 'top3', lines: ['모르면 손해 보는', '이번 주 산업 지원금', 'TOP 3'], hi: 2, sub: '제조·산업 공고를 마감 순으로 골랐어요', sticker: 'checking' });
-  if (!list.length) list.push({ key: 'basic', lines: ['팔 땐 판다,', '살 땐 산다'], hi: 1, sub: '공장 사장님을 위한 산업용품 직거래', sticker: 'hello' });
+  if (!list.length) list.push({ key: 'basic', lines: ['팔 땐 판다,', '살 땐 산다'], hi: 1, sub: '공장 사장님을 위한 산업용품 거래', sticker: 'hello' });
   return list[d.wk % list.length];
 }
 
@@ -303,14 +303,14 @@ var DRAW = {
       x.font = F(700, 30); x.fillStyle = C.text; x.fillText(fit(x, shortTitle(p.title), cw), cx, cy + chh + 44);
       x.font = F(800, 34); x.fillStyle = C.text; x.fillText(L.won(p.price), cx, cy + chh + 88);
     });
-    footer(x, '판다산다에서 판매자와 바로 채팅으로 거래');
+    footer(x, '판다산다에서 바로 결제하고 안전하게 거래');
   },
   seller: async function (x, d, h, n, total) {
     x.fillStyle = C.yellowSoft; x.fillRect(0, 0, W, H); header(x, n, total);
     x.font = F(800, 92); x.fillStyle = C.text; x.fillText('공장에 잠든 장비,', 72, 250);
     x.fillStyle = C.navy; x.font = F(800, 92); var tw = x.measureText('돈이 됩니다').width;
     rr(x, 60, 280, tw + 36, 112, 18); x.fill(); x.fillStyle = C.yellow; x.fillText('돈이 됩니다', 78, 368);
-    var steps = [['사진 한 장 찍기', '휴대폰으로 찰칵'], ['AI가 이름·시세 찾기', '무슨 물건인지, 얼마쯤인지'], ['가격 쓰면 등록 끝', '사려는 사람이 채팅으로 연락']];
+    var steps = [['사진 한 장 찍기', '휴대폰으로 찰칵'], ['AI가 이름·시세 찾기', '무슨 물건인지, 얼마쯤인지'], ['가격 쓰면 등록 끝', '구매자는 결제하기로 바로 구매']];
     var y = 470;
     steps.forEach(function (s, i) {
       x.fillStyle = C.white; rr(x, 60, y, 680, 150, 26); x.fill();

@@ -33,11 +33,11 @@
   // 서버(Supabase Secrets)의 TOSS_SECRET_KEY 는 같은 종류의 시크릿 키여야 한다 (gck ↔ gsk, ck ↔ sk)
   PS.TOSS_CLIENT_KEY = 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm';
   // 안전결제(구매하기)는 '안전결제 판매자'로 승인된 사업자만 (국세청 계속사업자 + 통신판매업 확인).
-  // 개인(비사업자) 판매자 물건은 채팅으로 직접 거래. 판매 대금은 토스페이먼츠 지급대행으로 지급한다.
+  // 개인(비사업자) 판매자는 사업자 인증 + 안전결제 승인 전까지 결제를 받을 수 없다. 판매 대금은 토스페이먼츠 지급대행으로 지급한다.
   // 서버(주문 생성·결제 승인)에서도 같은 조건으로 막으므로 여기는 화면 표시용
-  // 회원 간 안전결제(구매하기·장바구니·주문·정산) 켜기/끄기. 2026-11: 끔 → 회원 간 거래는 채팅 후 당사자끼리 직접.
-  //   서버도 20261124_safe_pay_off.sql 로 막혀 있음. 회사 유료 서비스(업체 플랜·이용권·광고)는 계좌이체 + 팝빌 (20261127_billing.sql)
-  PS.SAFE_PAY = false;
+  // 회원 간 안전결제(결제하기·장바구니·주문·정산) 켜기/끄기. 2026-12: 다시 켬 (토스페이먼츠 입점 보완: 채팅 없앰, 정찰제 결제하기)
+  //   서버는 20261208_chat_off_product_qna.sql 로 다시 열림. 회사 유료 서비스(업체 플랜·이용권·광고)는 계좌이체 + 팝빌 (20261127_billing.sql)
+  PS.SAFE_PAY = true;
   var paySellerCache = {};
   PS.paySellers = async function (ids) {
     if (!PS.SAFE_PAY) { ids.forEach(function (id) { if (id) paySellerCache[id] = false; }); return paySellerCache; }
@@ -54,8 +54,8 @@
     if (PS.SAFE_PAY) return false;
     var main = document.querySelector('main') || document.body;
     main.innerHTML = '<div class="empty" style="padding:48px 0">' + PS.sticker('inquiry', 120) +
-      '<b>판매자와 채팅으로 직접 거래해요</b>판다산다는 회원 간 거래의 결제·대금 보관을 하지 않아요.<br>마음에 드는 물건에서 "채팅으로 거래하기"를 눌러 가격·배송·결제 방법을 정해 주세요.' +
-      '<div style="margin-top:20px;display:grid;gap:8px;max-width:320px;margin-left:auto;margin-right:auto"><a class="btn" href="/buy">물건 보러 가기</a><a class="btn white" href="/policy">안전한 직거래 안내</a></div></div>';
+      '<b>지금은 결제를 잠시 쉬고 있어요</b>궁금한 점은 물건 화면의 상품 문의로 판매자에게 물어봐 주세요.' +
+      '<div style="margin-top:20px;display:grid;gap:8px;max-width:320px;margin-left:auto;margin-right:auto"><a class="btn" href="/buy">물건 보러 가기</a><a class="btn white" href="/policy">배송·취소·환불 안내</a></div></div>';
     return true;
   };
   PS.canPay = async function (sellerId) { return !!(await PS.paySellers([sellerId]))[sellerId]; };
@@ -140,7 +140,7 @@
     return '<img class="stk' + (cls ? ' ' + cls : '') + '" src="/이미지/stickers/' + name + '.webp" alt="" width="' + size + '" height="' + size + '" style="width:' + size + 'px;height:' + size + 'px">';
   };
 
-  // 3D 아이콘: /이미지/icons/{name}.webp (home, sell, buy, search, chat, user, heart, request, camera,
+  // 3D 아이콘: /이미지/icons/{name}.webp (home, sell, buy, search, chat(말풍선), user, heart, request, camera,
   // idea, location, delivery, chart, support, trash, calendar, globe, handshake)
   PS.icon3d = function (name, size, cls) {
     return '<img class="i3d' + (cls ? ' ' + cls : '') + '" src="/이미지/icons/' + name + '.webp" alt="" width="' + size + '" height="' + size + '" style="width:' + size + 'px;height:' + size + 'px">';
@@ -151,6 +151,7 @@
     image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     chat: '<path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z"/>',
+    qna: '<path d="M4 4h16v13H9l-5 4z"/><path d="M10 8.5a2 2 0 1 1 2.5 1.9c-.3.1-.5.4-.5.7v.4M12 13.5v.01"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
     send: '<path d="M4 12l16-8-6 16-2-7-8-1z"/>',
@@ -299,7 +300,7 @@
   // 산다/마이: 당근식 한 줄
   PS.rowHtml = function (p) {
     var stats = [];
-    if (p.inquiry_count) stats.push('<span>' + PS.icon('chat', 14) + ' ' + p.inquiry_count + '</span>');
+    if (p.inquiry_count) stats.push('<span>' + PS.icon('qna', 14) + ' ' + p.inquiry_count + '</span>');
     if (p.like_count) stats.push('<span>' + PS.icon('heart', 14) + ' ' + p.like_count + '</span>');
     return '<a class="row" href="' + PS.productUrl(p.id) + '">' +
       '<div class="ph">' + photoHtml(p) + '</div>' +
@@ -398,7 +399,7 @@
         : '<p class="ostate"><b>배송 준비 중</b>' + (seller ? '물건을 보낸 뒤 "발송함"을 눌러 주세요' : '판매자가 발송하면 송장번호가 보여요') + '</p>';
       if (req === 'requested') state += '<p class="ostate cancel"><b>' + (seller ? '구매자가 취소를 요청했어요' : '취소 요청 중') + '</b>' +
         '사유: ' + PS.esc(o.cancel_request_reason || '') + (seller ? '' : '<br>판매자의 답을 기다리고 있어요') + '</p>';
-      if (req === 'rejected' && !seller) state += '<p class="ostate cancel"><b>판매자가 취소 요청에 동의하지 않았어요</b>채팅으로 판매자와 이야기해 보세요</p>';
+      if (req === 'rejected' && !seller) state += '<p class="ostate cancel"><b>판매자가 취소 요청에 동의하지 않았어요</b>도움이 필요하면 고객센터로 알려 주세요</p>';
     }
     // 수령·정산 상태
     var received = !!o.received_at;
@@ -569,7 +570,7 @@
     });
   };
 
-  // ---- 신뢰: 거래 후기 · 사기 신고 (개인 간 직접 거래는 플랫폼이 돈을 다루지 않으므로 이걸로 보완) ----
+  // ---- 신뢰: 거래 후기 · 사기 신고 ----
   PS.REPORT_REASONS = { fraud: '돈을 받고 물건을 안 보내요 (사기)', fake_item: '설명과 전혀 다른 물건이에요', no_show: '약속을 어기고 연락이 끊겼어요', abusive: '욕설·비매너', etc: '기타' };
   PS.RATINGS = { good: '좋았어요', ok: '보통이에요', bad: '별로였어요' };
   var trustCache = {};
@@ -590,10 +591,10 @@
   };
   PS.warnHtml = function (t) {
     if (!t || !t.warned) return '';
-    return '<div class="trust-warn"><b>⚠️ 여러 번 사기 신고를 받은 사용자예요</b>운영팀이 확인하고 있어요. 먼저 돈을 보내지 말고, 만나서 물건을 확인한 뒤 거래해 주세요.</div>';
+    return '<div class="trust-warn"><b>⚠️ 여러 번 사기 신고를 받은 사용자예요</b>운영팀이 확인하고 있어요. 결제는 꼭 판다산다의 결제하기로만 하고, 다른 곳으로 돈을 보내지 마세요.</div>';
   };
-  // 직접 거래 안전 수칙
-  PS.SAFE_TRADE_TIPS = ['되도록 만나서 물건을 확인한 뒤 돈을 주세요', '물건을 받기 전에 먼저 송금하지 마세요', '송금 전 경찰청 사이버범죄 신고시스템에서 상대 계좌·전화번호를 조회해 보세요', '판다산다 밖 메신저나 링크로 옮기자고 하면 의심하세요'];
+  // 안전 거래 수칙
+  PS.SAFE_TRADE_TIPS = ['결제는 물건 화면의 결제하기로만 해 주세요', '계좌로 먼저 보내 달라거나 판다산다 밖 메신저·링크로 옮기자고 하면 의심하세요', '의심되는 일이 있으면 경찰청 사이버범죄 신고시스템에 신고할 수 있어요'];
   PS.CYBER_COP_URL = 'https://ecrm.police.go.kr/'; // 경찰청 사이버범죄 신고시스템 (사기 신고·계좌 조회)
   // 메시지에 계좌번호처럼 보이는 숫자가 있는가
   PS.hasAccountNo = function (text) {
@@ -720,7 +721,7 @@
     };
   };
 
-  // 사기 신고. opts: { name, productId, chatId }
+  // 사기 신고. opts: { name, productId }
   PS.openReport = function (targetId, opts) {
     opts = opts || {};
     if (!PS.user) return PS.goLogin();
@@ -735,7 +736,7 @@
     sh.querySelector('#rpSend').onclick = async function () {
       var b = this; b.disabled = true;
       var reason = (sh.querySelector('input[name=rpReason]:checked') || {}).value || 'etc';
-      var r = await sb.rpc('report_user', { p_target: targetId, p_reason: reason, p_detail: sh.querySelector('#rpDetail').value, p_product_id: opts.productId || null, p_chat_id: opts.chatId || null });
+      var r = await sb.rpc('report_user', { p_target: targetId, p_reason: reason, p_detail: sh.querySelector('#rpDetail').value, p_product_id: opts.productId || null, p_chat_id: null });
       b.disabled = false;
       var code = r.error ? 'error' : r.data;
       if (code === 'ok') { sheetClose(); delete trustCache[targetId]; PS.toast('신고했어요. 운영팀이 확인할게요'); return; }
@@ -743,7 +744,7 @@
     };
   };
 
-  // 거래 후기. opts: { chatId } 또는 { orderId }, name
+  // 거래 후기. opts: { orderId }, name (수령 완료된 안전결제 주문)
   PS.openReview = function (opts) {
     if (!PS.user) return PS.goLogin();
     var rating = 'good';
@@ -761,7 +762,7 @@
     };
     sh.querySelector('#rvSend').onclick = async function () {
       var b = this; b.disabled = true;
-      var r = await sb.rpc('write_trade_review', { p_chat_id: opts.chatId || null, p_order_id: opts.orderId || null, p_rating: rating, p_comment: sh.querySelector('#rvText').value });
+      var r = await sb.rpc('write_trade_review', { p_chat_id: null, p_order_id: opts.orderId || null, p_rating: rating, p_comment: sh.querySelector('#rvText').value });
       b.disabled = false;
       var code = r.error ? 'error' : r.data;
       if (code === 'ok') { sheetClose(); trustCache = {}; PS.toast('후기를 남겼어요. 고마워요!'); if (opts.onDone) opts.onDone(); return; }
@@ -890,7 +891,7 @@
         '<div class="cm-body">' + PS.esc(String(p.body || '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500)) + '</div>' +
         PS.galleryHtml(imgs, 'cm-gal') +
         '<div class="cm-stats"><span>' + PS.icon('heart', 20) + (p.like_count ? ' ' + p.like_count : '') + '</span>' +
-          '<span>' + PS.icon('chat', 20) + (p.comment_count ? ' ' + p.comment_count : '') + '</span></div>' +
+          '<span>' + PS.icon('qna', 20) + (p.comment_count ? ' ' + p.comment_count : '') + '</span></div>' +
       '</div></a>';
   };
 
@@ -1019,15 +1020,15 @@
       '<h4>배송</h4><ul>' +
         '<li>판매자가 결제일부터 3영업일 안에 택배 또는 화물로 보내요. 보내면 주문 내역에서 택배사와 송장번호를 볼 수 있어요.</li>' +
         '<li><b>결제일부터 최대 14일 안에 받아요.</b> 택배는 보통 보낸 날부터 1~3일, 화물은 판매자와 정한 날에 도착해요.</li>' +
-        '<li>크거나 무거운 물건은 판매자와 채팅으로 배송 방법과 날짜를 정해요.</li>' +
+        '<li>크거나 무거운 물건은 화물로 보내고, 보낸 날짜와 화물 정보는 주문 내역에서 볼 수 있어요.</li>' +
         '<li>배송비는 물건마다 다르고, 결제 전에 물품 금액과 따로 보여 드려요.</li></ul>' +
       '<h4>취소·환불</h4><ul>' +
         '<li>판매자가 보내기 전에는 주문 내역에서 바로 취소할 수 있고, 전액 환불돼요.</li>' +
         '<li>보낸 뒤에는 주문 내역에서 취소를 요청하고, 판매자가 동의하면 전액 환불돼요.</li>' +
-        '<li>받은 물건이 설명과 다르거나 고장·파손된 경우, 받은 날부터 7일 안에 판매자 채팅이나 고객센터로 알려 주시면 반품 후 환불해 드려요. 이때 반품 배송비는 판매자가 내요.</li>' +
+        '<li>받은 물건이 설명과 다르거나 고장·파손된 경우, 받은 날부터 7일 안에 주문 내역의 취소 요청이나 고객센터로 알려 주시면 반품 후 환불해 드려요. 이때 반품 배송비는 판매자가 내요.</li>' +
         '<li>사업자가 판매한 물건은 받은 날부터 7일 안에 단순 변심으로도 반품할 수 있어요. 이때 반품 배송비는 구매자가 내고, 사용했거나 훼손되어 가치가 떨어진 물건은 반품이 어려울 수 있어요.</li>' +
         '<li>환불은 결제한 수단으로 돌려 드리며, 카드사에 따라 3~7영업일이 걸릴 수 있어요.</li>' +
-        '<li>교환은 판매자와 채팅으로 상의해 주세요.</li></ul>' +
+        '<li>교환은 반품 후 다시 주문해 주세요.</li></ul>' +
       '<p><a href="/policy">배송·취소·환불 안내 전체 보기</a> · 고객센터 <a href="tel:' + PS.BIZ.phone + '">' + PS.BIZ.phone + '</a></p>' +
       '</details>';
   };
@@ -1042,16 +1043,16 @@
         '사업자등록번호 ' + b.regNo + ' · 통신판매업 신고번호 ' + b.mailOrderNo + '<br>' +
         '사업장 주소 ' + b.address + '<br>' +
         '이메일 <a href="mailto:' + b.email + '">' + b.email + '</a></p>' +
-      '<p>판다산다는 회사가 직접 판매하는 유료 서비스를 제외하고는 통신판매중개자로서 거래 당사자가 아니며, 회원이 올린 물건 정보와 거래에 대한 책임은 해당 판매자에게 있습니다. 판다산다는 회원 간 거래의 대금을 받거나 보관하지 않습니다.</p>' +
-      '<p class="links"><a href="/terms">' + (PS.policyNoticeOn() ? '<strong>이용약관</strong> (11.29 변경)' : '이용약관') + '</a><a href="/privacy' + (PS.policyNoticeOn() ? '#notice' : '') + '"><strong>개인정보처리방침</strong>' +
-        (PS.policyNoticeOn() ? ' (11.29 변경)' : '') + '</a><a href="/policy">직거래·환불 안내</a></p>';
+      '<p>판다산다는 회사가 직접 판매하는 유료 서비스를 제외하고는 통신판매중개자로서 거래 당사자가 아니며, 회원이 올린 물건 정보와 거래에 대한 책임은 해당 판매자에게 있습니다. 회원 간 거래의 결제는 결제대행사(토스페이먼츠)를 통해 이루어집니다.</p>' +
+      '<p class="links"><a href="/terms">' + (PS.policyNoticeOn() ? '<strong>이용약관</strong> (12.15 변경)' : '이용약관') + '</a><a href="/privacy' + (PS.policyNoticeOn() ? '#notice' : '') + '"><strong>개인정보처리방침</strong>' +
+        (PS.policyNoticeOn() ? ' (12.15 변경)' : '') + '</a><a href="/policy">배송·환불 안내</a></p>';
     PS.renderPolicyNotice();
   };
 
   // ---- 개인정보처리방침 변경 공지 (방침 "적용일 7일 전부터 서비스 화면에 알립니다") ----
-  //   2026-11-22 공지 → 11-29 시행. 시행 1주 뒤(12-06)까지 홈 위쪽 띠 + 하단 링크 표시. 띠는 닫으면 그 브라우저에서 다시 안 보임
+  //   2026-12-08 공지 → 12-15 시행. 시행 1주 뒤(12-22)까지 홈 위쪽 띠 + 하단 링크 표시. 띠는 닫으면 그 브라우저에서 다시 안 보임
   //   다음에 방침을 바꿀 때는 POLICY_NOTICE 의 날짜·문구만 바꾸면 됨
-  var POLICY_NOTICE = { id: '2026-11-29b', until: '2026-12-06', href: '/terms#c9', text: '이용약관·개인정보처리방침이 11월 29일부터 바뀌어요 (회원 간 안전결제 종료 → 채팅으로 직접 거래, 간편 가입 항목 추가)' };
+  var POLICY_NOTICE = { id: '2026-12-15', until: '2026-12-22', href: '/terms#c9', text: '이용약관·개인정보처리방침이 12월 15일부터 바뀌어요 (상품 문의 게시판, 정찰제 결제하기)' };
   PS.policyNoticeOn = function () { return PS.todayKST() <= POLICY_NOTICE.until; };
   PS.renderPolicyNotice = function () {
     if (location.pathname !== '/' || !PS.policyNoticeOn() || document.getElementById('policyNotice')) return;
@@ -1070,7 +1071,7 @@
   };
 
   PS.signOut = async function () {
-    // 이 기기로는 더 이상 이 계정의 채팅 알림이 오지 않게 (공용 PC 등)
+    // 이 기기로는 더 이상 이 계정의 알림이 오지 않게 (공용 PC 등)
     try { if ('serviceWorker' in navigator && PS.push) await Promise.race([PS.push.disable(), new Promise(function (r) { setTimeout(r, 2000); })]); } catch (e) {}
     await sb.auth.signOut();
     location.href = '/';
@@ -1160,8 +1161,8 @@
   // PC 에서 넓게 쓰는 페이지 (홈·물건·업체·프로필). 나머지는 가운데 한 컬럼 (app.css 의 html.pc-wide)
   if (/^\/(index(\.html)?)?$|^\/(product|business|biz\/(?!new|verify)|profile)/.test(location.pathname)) document.documentElement.classList.add('pc-wide');
 
-  // PC 에서 홈과 같은 좌우 여백(내용 폭 70%)을 쓰는 페이지: 채팅·마이와 마이 하위 화면, 결제, 물건 수정 (app.css 의 html.pc-70)
-  if (/^\/(chat|mypage|sales|purchases|favorites|recent|keywords|support|events|community|settings|neighborhood|price|shipping|cart|checkout|edit|pay-seller|my-biz|biz-premium|biz-new|biz-verify|biz\/(new|verify))(\/|\.html|$)/.test(location.pathname)) document.documentElement.classList.add('pc-70');
+  // PC 에서 홈과 같은 좌우 여백(내용 폭 70%)을 쓰는 페이지: 문의함·마이와 마이 하위 화면, 결제, 물건 수정 (app.css 의 html.pc-70)
+  if (/^\/(qna|mypage|sales|purchases|favorites|recent|keywords|support|events|community|settings|neighborhood|price|shipping|cart|checkout|edit|pay-seller|my-biz|biz-premium|biz-new|biz-verify|biz\/(new|verify))(\/|\.html|$)/.test(location.pathname)) document.documentElement.classList.add('pc-70');
 
   // ---- 하단 탭바 ----
   var TABS = [
@@ -1169,7 +1170,7 @@
     // '판다'(/sell) 탭은 숨김: 홈의 판매하기 카드·마이의 "판다 · 새 물건 팔기"로 들어감 (메뉴 6개 → 5개)
     { key: 'buy', href: '/buy', icon: 'buy', label: '상점' },
     { key: 'community', href: '/community', icon: 'handshake', label: '스토리' },
-    { key: 'chat', href: '/chat', icon: 'chat', label: '채팅' },
+    { key: 'qna', href: '/qna', icon: 'request', label: '문의' },
     { key: 'my', href: '/mypage', icon: 'user', label: '마이' }
   ];
 
@@ -1182,64 +1183,29 @@
     nav.innerHTML = '<a class="tb-logo" href="/" aria-label="판다산다 홈"><img src="/이미지/web/logo-wordmark.png" alt="판다산다"></a>' + TABS.map(function (t) {
       return '<a href="' + t.href + '" class="' + (t.key === active ? 'on' : '') + '"' + (t.key === active ? ' aria-current="page"' : '') + '>' +
         '<span class="ti" aria-hidden="true">' + PS.icon3d(t.icon, 30) + '</span>' + t.label +
-        (t.key === 'chat' ? '<span class="dot" id="chatDot"></span>' : '') + '</a>';
+        (t.key === 'qna' ? '<span class="dot" id="qnaDot"></span>' : '') + '</a>';
     }).join('') + (active === 'buy' && location.pathname === '/buy' ? '' :
       '<form class="search tb-search" action="/buy" role="search"><span aria-hidden="true" style="display:flex">' + PS.icon('search', 18) + '</span>' +
       '<input name="q" type="search" placeholder="무엇을 찾으시나요?" autocomplete="off" aria-label="검색어"></form>');
     document.body.appendChild(nav);
-    PS.ready.then(function (user) { if (user) refreshChatDot(); });
+    PS.ready.then(function (user) { if (user) refreshQnaDot(); });
   };
 
-  // 안 읽은 채팅 수: 탭바 숫자 배지 + 브라우저 탭 제목 앞 (n)
+  // 상품 문의 배지: 답하지 않은 받은 문의 + 아직 안 본 답변 (탭바 숫자 + 브라우저 탭 제목 앞 (n))
   var baseTitle = null;
-  async function refreshChatDot() {
+  async function refreshQnaDot() {
     if (!PS.user) return;
-    var res = await sb.from('messages').select('id', { count: 'exact', head: true })
-      .is('read_at', null).neq('sender_id', PS.user.id);
-    var n = res.count || 0;
-    PS.unreadChats = n;
-    var dot = document.getElementById('chatDot');
+    var res = await sb.rpc('qna_badge');
+    var n = res.error ? 0 : (res.data || 0);
+    PS.qnaBadge = n;
+    var dot = document.getElementById('qnaDot');
     if (dot) { dot.classList.toggle('show', n > 0); dot.textContent = n > 99 ? '99+' : n ? String(n) : ''; }
     if (baseTitle === null) baseTitle = document.title.replace(/^\(\d+\+?\)\s*/, '');
     document.title = (n ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + baseTitle;
   }
-  PS.refreshChatDot = refreshChatDot;
-
-  // ---- 새 채팅 알림 (사이트를 열어 둔 동안) ----
-  // 어느 화면에 있든 새 메시지가 오면 배지 갱신 + 위쪽 알림 띠. 'ps:message' 이벤트로 화면에도 알림
-  function showMessageBanner(m, name) {
-    var el = document.getElementById('psMsgBanner');
-    if (!el) {
-      el = document.createElement('a');
-      el.id = 'psMsgBanner';
-      el.className = 'msg-banner';
-      document.body.appendChild(el);
-    }
-    el.href = '/chat/' + m.chat_id;
-    el.innerHTML = '<span class="mb-ico" aria-hidden="true">' + PS.icon3d('chat', 28) + '</span><span class="mb-tx"><b>' + PS.esc(name || '이웃') + '님의 새 메시지</b>' +
-      '<span>' + PS.esc(String(m.message || '').slice(0, 80)) + '</span></span>';
-    el.classList.add('show');
-    clearTimeout(PS._bannerTimer);
-    PS._bannerTimer = setTimeout(function () { el.classList.remove('show'); }, 5000);
-  }
-  function watchMessages() {
-    if (!PS.user || PS._msgWatch) return;
-    PS._msgWatch = sb.channel('ps-inbox-' + PS.user.id)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages' }, async function (payload) {
-        var m = payload.new;
-        if (!m || m.sender_id === PS.user.id) return;
-        window.dispatchEvent(new CustomEvent('ps:message', { detail: m }));
-        // 그 채팅방을 보고 있으면 배지·띠 없이 (채팅방이 직접 읽음 처리)
-        var inRoom = PS.idFromUrl('chat') === m.chat_id && document.visibilityState === 'visible';
-        setTimeout(refreshChatDot, inRoom ? 1500 : 0);
-        if (inRoom) return;
-        var who = (await PS.publicProfiles([m.sender_id]))[m.sender_id];
-        showMessageBanner(m, who && who.name);
-      })
-      .subscribe();
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') refreshChatDot(); });
-  }
-  PS.ready.then(function (user) { if (user) { watchMessages(); PS.push.sync(); } });
+  PS.refreshQnaDot = refreshQnaDot;
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && PS.user) refreshQnaDot(); });
+  PS.ready.then(function (user) { if (user) PS.push.sync(); });
 
   // ---- 웹 푸시 (사이트를 닫아도 휴대폰·PC 알림) ----
   // 공개 키. 비밀 키는 Supabase Edge Function 비밀값(VAPID_PRIVATE_KEY)에만 있다
@@ -1302,15 +1268,15 @@
         return true;
       } catch (e) { return false; }
     },
-    // 알림 켜기 안내 띠 (채팅 목록 등). 켤 필요가 없으면 빈 문자열
+    // 알림 켜기 안내 띠 (문의함 등). 켤 필요가 없으면 빈 문자열
     promptHtml: function () {
       var st = PS.push.state();
       var off = false;
       try { off = localStorage.getItem('ps_push_prompt_off') === '1'; } catch (e) {}
       if (off || st === 'granted' || st === 'unsupported') return '';
-      if (st === 'ios_install') return '<div class="push-prompt"><div><b>채팅 알림을 받으려면</b><span>Safari 아래 공유 버튼 → "홈 화면에 추가" 후, 홈 화면의 판다산다에서 알림을 켜 주세요</span></div><button type="button" class="pp-x" aria-label="닫기">✕</button></div>';
-      if (st === 'denied') return '<div class="push-prompt"><div><b>채팅 알림이 꺼져 있어요</b><span>브라우저 주소창 옆 사이트 설정에서 알림을 허용해 주세요</span></div><button type="button" class="pp-x" aria-label="닫기">✕</button></div>';
-      return '<div class="push-prompt"><div><b>새 채팅이 오면 알려 드릴까요?</b><span>사이트를 닫아도 휴대폰·PC로 알림이 와요</span></div><button type="button" class="btn small" id="ppOn">알림 켜기</button><button type="button" class="pp-x" aria-label="닫기">✕</button></div>';
+      if (st === 'ios_install') return '<div class="push-prompt"><div><b>문의 알림을 받으려면</b><span>Safari 아래 공유 버튼 → "홈 화면에 추가" 후, 홈 화면의 판다산다에서 알림을 켜 주세요</span></div><button type="button" class="pp-x" aria-label="닫기">✕</button></div>';
+      if (st === 'denied') return '<div class="push-prompt"><div><b>알림이 꺼져 있어요</b><span>브라우저 주소창 옆 사이트 설정에서 알림을 허용해 주세요</span></div><button type="button" class="pp-x" aria-label="닫기">✕</button></div>';
+      return '<div class="push-prompt"><div><b>새 문의·답변이 오면 알려 드릴까요?</b><span>사이트를 닫아도 휴대폰·PC로 알림이 와요</span></div><button type="button" class="btn small" id="ppOn">알림 켜기</button><button type="button" class="pp-x" aria-label="닫기">✕</button></div>';
     },
     bindPrompt: function (root, rerender) {
       root.addEventListener('click', async function (e) {
@@ -1322,7 +1288,7 @@
         if (on) {
           on.disabled = true;
           var r = await PS.push.enable();
-          PS.toast(r === 'ok' ? '알림을 켰어요! 새 채팅이 오면 알려 드릴게요' : r === 'denied' ? '알림이 허용되지 않았어요' : '이 브라우저에서는 알림을 켤 수 없어요');
+          PS.toast(r === 'ok' ? '알림을 켰어요! 새 문의·답변이 오면 알려 드릴게요' : r === 'denied' ? '알림이 허용되지 않았어요' : '이 브라우저에서는 알림을 켤 수 없어요');
           if (rerender) rerender();
         }
       });
@@ -1374,11 +1340,11 @@
     var step = function (n, html) { return '<li style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)"><b style="flex-shrink:0;width:26px;height:26px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:14px">' + n + '</b><span style="font-size:16px;line-height:1.5">' + html + '</span></li>'; };
     var shareIco = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#007AFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-4px" aria-label="공유"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
     var body = kind === 'android'
-      ? '<p style="color:var(--sub);font-size:15px;text-align:center;margin-top:8px;line-height:1.6">홈 화면에서 바로 열고, 채팅·견적 알림을 앱 알림으로 받아요. 무료예요.</p>' +
+      ? '<p style="color:var(--sub);font-size:15px;text-align:center;margin-top:8px;line-height:1.6">홈 화면에서 바로 열고, 문의·견적 알림을 앱 알림으로 받아요. 무료예요.</p>' +
         '<a class="btn" id="instGo" href="' + PS.esc(PS.PLAY_STORE_URL) + '" target="_blank" rel="noopener" style="margin-top:18px">플레이스토어에서 받기</a>'
       : kind === 'ios_other'
       ? '<p style="color:var(--sub);font-size:15px;text-align:center;margin-top:8px;line-height:1.6">아이폰은 <b>Safari</b>에서 판다산다를 열어야 홈 화면에 추가할 수 있어요. 주소 <b>pandasanda.com</b>을 Safari에 입력해 주세요.</p>'
-      : '<p style="color:var(--sub);font-size:15px;text-align:center;margin-top:8px;line-height:1.6">앱스토어 없이 앱처럼 쓸 수 있어요. 홈 화면에서 바로 열리고, 채팅·견적 알림도 받아요.</p>' +
+      : '<p style="color:var(--sub);font-size:15px;text-align:center;margin-top:8px;line-height:1.6">앱스토어 없이 앱처럼 쓸 수 있어요. 홈 화면에서 바로 열리고, 문의·견적 알림도 받아요.</p>' +
         '<ol style="list-style:none;margin:14px 0 0;padding:0">' +
           step(1, '화면 아래 가운데 ' + shareIco + ' <b>공유</b> 버튼을 눌러요 <span style="color:var(--hint);font-size:13px">(아이패드는 위쪽)</span>') +
           step(2, '목록을 올려서 <b>"홈 화면에 추가"</b>를 눌러요') +
@@ -1438,7 +1404,7 @@
     var key = path === '/' || path === '/index' ? 'home'
       : /^\/sell/.test(path) ? 'sell'
       : /^\/(buy|product|checkout|pay-(?!seller)|biz\/(?!new|verify)|business)/.test(path) ? 'buy'
-      : /^\/chat/.test(path) ? 'chat'
+      : /^\/qna/.test(path) ? 'qna'
       : /^\/community/.test(path) ? 'community'
       : /^\/(mypage|sales|purchases|favorites|recent|keywords|settings|neighborhood|price|pay-seller|my-biz|biz-premium|biz\/new|biz\/verify|biz-new|biz-verify)/.test(path) ? 'my' : '';
     PS.renderTabbar(key);

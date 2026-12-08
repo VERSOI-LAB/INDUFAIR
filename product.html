@@ -55,6 +55,28 @@
   .opts em{font-style:normal;font-weight:800;}
   .direct-note{margin-top:16px;padding:14px 16px;border-radius:14px;background:#F2F3F5;color:var(--sub);font-size:14px;line-height:1.6;}
   .direct-note b{display:block;color:var(--text);font-size:15px;margin-bottom:2px;}
+  /* 상품 문의 (Q&A) */
+  .qna{margin-top:24px;padding-top:20px;border-top:1px solid var(--line);scroll-margin-top:20px;}
+  .qna-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .qna-hd h2{font-size:19px;font-weight:800;}
+  .qna-hd .btn{width:auto;padding:0 16px;}
+  .qna-guide{font-size:13px;color:var(--hint);margin-top:6px;line-height:1.5;}
+  .qa{padding:14px 0;border-bottom:1px solid var(--line);}
+  .qa .q,.qa .a{display:flex;gap:8px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;}
+  .qa .q i,.qa .a i{font-style:normal;font-weight:800;flex-shrink:0;}
+  .qa .q i{color:var(--text);}
+  .qa .a{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--bg);}
+  .qa .a i{color:var(--primary);}
+  .qa .sm{font-size:13px;color:var(--hint);margin-top:4px;}
+  .qa .sm button{font-size:13px;color:var(--sub);text-decoration:underline;margin-left:8px;}
+  .qa .secret{color:var(--hint);}
+  .qa .wait{display:inline-block;font-size:12px;font-weight:700;color:var(--sub);background:var(--bg);border-radius:6px;padding:1px 6px;margin-left:6px;}
+  .qa textarea{width:100%;min-height:80px;margin-top:8px;}
+  .qa .ans-btns{display:flex;gap:8px;margin-top:8px;}
+  .qa .ans-btns .btn{width:auto;padding:0 16px;}
+  .qform textarea{width:100%;min-height:120px;}
+  .qform .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;}
+  .qform .rule{font-size:13px;color:var(--sub);line-height:1.6;margin-top:10px;background:var(--bg);border-radius:12px;padding:10px 12px;}
   .cart-n{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--danger);color:#fff;font-size:12px;font-weight:800;line-height:20px;text-align:center;}
   .ob h3{font-size:18px;font-weight:800;padding:4px 4px 10px;}
   .ob .optrow{display:flex;justify-content:space-between;align-items:center;width:100%;padding:14px 12px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:8px;font-size:16px;}
@@ -118,6 +140,14 @@
   <div class="handle"></div>
   <div id="optBody"></div>
 </div>
+<div class="sheet qform" id="qSheet" role="dialog" aria-label="상품 문의하기">
+  <div class="handle"></div>
+  <h3 style="font-size:19px;font-weight:800;margin-bottom:10px">상품 문의하기</h3>
+  <textarea class="input" id="qText" maxlength="500" placeholder="예) 사용 시간이 얼마나 되나요? / 전원은 3상 380V 인가요?" aria-label="문의 내용"></textarea>
+  <label class="chk"><input type="checkbox" id="qSecret"> 비밀 문의 (판매자와 나만 보기)</label>
+  <p class="rule">물건 상태·규격·구성품·배송처럼 물건에 대한 것만 물어봐 주세요. 전화번호·메신저 아이디·계좌번호, 직거래·가격 흥정 이야기는 남길 수 없어요. 구매는 물건에 적힌 가격으로 <b>결제하기</b>를 눌러 해요.</p>
+  <button class="btn" id="qSend" style="margin-top:14px">문의 남기기</button>
+</div>
 <div class="sheet" id="sheet" role="dialog" aria-label="판매 상태 바꾸기">
   <div class="handle"></div>
   <button class="opt" data-s="selling"><i data-icon3d="sell" data-size="30"></i>판매중</button>
@@ -176,6 +206,7 @@
     var rs = document.getElementById('reportSeller');
     if (rs) rs.addEventListener('click', function () { PS.openReport(product.seller_profile_id, { name: (sellerMap[product.seller_profile_id] || {}).name, productId: product.id }); });
     await renderBar();
+    loadQna();
     renderRecs(sellerMap[product.seller_profile_id] || {});
     if (countView) {
       PS.fire(sb.rpc('increment_product_view', { p_product_id: id }));
@@ -225,10 +256,10 @@
       (facts.length ? '<div class="facts">' + facts.join('') + '</div>' : '') +
       (p.description ? '<div class="desc">' + PS.esc(p.description) + '</div>' : '') +
       (payableSeller ? PS.policyHtml(true)
-        : '<div class="direct-note"><b>채팅으로 직접 거래하는 물건이에요</b>' + (PS.SAFE_PAY ? '판다산다 안전결제를 쓰지 않는 판매자예요. 판다산다는 개인과의 직접 거래의 돈을 보관하지 않으니 아래를 꼭 지켜 주세요.' : '판매자와 채팅으로 가격·배송·결제 방법을 정하고 직접 거래해요. 판다산다는 회원 간 거래의 대금을 받거나 보관하지 않으니 아래를 꼭 지켜 주세요.') +
-          '<ul style="margin:6px 0 0;padding-left:18px">' + PS.SAFE_TRADE_TIPS.map(function (t) { return '<li>' + PS.esc(t).replace('경찰청 사이버범죄 신고시스템', '<a href="' + PS.CYBER_COP_URL + '" target="_blank" rel="noopener" style="text-decoration:underline">경찰청 사이버범죄 신고시스템</a>') + '</li>'; }).join('') + '</ul></div>') +
-      '<div class="stats">채팅 ' + (p.inquiry_count || 0) + ' · 찜 ' + (p.like_count || 0) + ' · 조회 ' + (p.view_count || 0) +
+        : '<div class="direct-note"><b>판매자가 결제 준비 중인 물건이에요</b>판매자의 사업자 확인이 끝나면 결제하기로 살 수 있어요. 궁금한 점은 아래 상품 문의로 물어봐 주세요.</div>') +
+      '<div class="stats">문의 ' + (p.inquiry_count || 0) + ' · 찜 ' + (p.like_count || 0) + ' · 조회 ' + (p.view_count || 0) +
         (PS.user && PS.user.id === p.seller_profile_id ? '' : ' · <button type="button" id="reportSeller" style="color:var(--sub);text-decoration:underline;font-size:inherit">판매자 신고</button>') + '</div>' +
+      '<section class="qna" id="qna" aria-label="상품 문의"></section>' +
       PS.seoLinksHtml(p) +
       '<div id="productAd"></div><div id="recs"></div>';
   }
@@ -249,22 +280,18 @@
       var fav = await sb.from('favorites').select('id').eq('product_id', id).eq('profile_id', PS.user.id).maybeSingle();
       liked = !!fav.data;
     }
-    var canBuy = product.status === 'selling' && (product.price > 0 || PS.options(product).some(function (_, i) { return PS.optionPrice(product, i) > 0; })); // 가격 협의(0원)는 문의로
-    var payable = payableSeller; // 안전결제 대상(승인된 사업자 판매자)이 아닌 물건은 채팅으로 직접 거래
+    // 정찰제: 물건에 적힌 가격으로만 결제. 가격이 없는(예전 '가격 협의') 물건과 결제 준비 중인 판매자의 물건은 문의만
+    var canBuy = product.status === 'selling' && (product.price > 0 || PS.options(product).some(function (_, i) { return PS.optionPrice(product, i) > 0; }));
+    var payable = PS.SAFE_PAY && payableSeller; // 안전결제 판매자(승인된 사업자)
     var heart = '<button class="heart' + (liked ? ' on' : '') + '" id="heartBtn" aria-label="찜하기" aria-pressed="' + liked + '">' + PS.icon3d('heart', 34) + '</button>';
-    if (!PS.SAFE_PAY || (product.status === 'selling' && !(canBuy && payable))) {
-      // 안전결제가 없는 물건(안전결제 꺼짐·개인 판매자·가격 협의): 채팅 버튼 하나로
-      var open = product.status === 'selling';
-      bar.innerHTML = heart + '<button class="btn" id="chatBtn"' + (open ? '' : ' disabled') + '>' + (open ? PS.icon3d('chat', 28) + ' ' + (canBuy ? '채팅으로 거래하기' : '채팅으로 가격 묻기') : PS.STATUS[product.status] || '거래 불가') + '</button>';
-      document.getElementById('heartBtn').addEventListener('click', toggleLike);
-      document.getElementById('chatBtn').addEventListener('click', startChat);
-      return;
-    }
+    var buyLabel = canBuy && payable ? PS.icon3d('buy', 28) + ' 결제하기'
+      : product.status !== 'selling' ? (PS.STATUS[product.status] || '구매 불가')
+      : !canBuy ? '가격 준비 중' : '결제 준비 중';
     bar.innerHTML = heart +
-      '<button class="btn white" id="chatBtn"' + (product.status === 'sold' ? ' disabled' : '') + '>' + PS.icon3d('chat', 28) + ' 문의하기</button>' +
-      '<button class="btn" id="buyBtn"' + (canBuy && payable ? '' : ' disabled') + '>' + (canBuy && payable ? PS.icon3d('buy', 28) + ' 구매하기' : PS.STATUS[product.status] || '구매 불가') + '</button>';
+      '<button class="btn white" id="askBtn" style="flex:0 0 34%">' + PS.icon('qna', 20) + ' 상품 문의</button>' +
+      '<button class="btn" id="buyBtn"' + (canBuy && payable ? '' : ' disabled') + '>' + buyLabel + '</button>';
     document.getElementById('heartBtn').addEventListener('click', toggleLike);
-    document.getElementById('chatBtn').addEventListener('click', startChat);
+    document.getElementById('askBtn').addEventListener('click', openAsk);
     document.getElementById('buyBtn').addEventListener('click', function () {
       if (!PS.requireLogin()) return;
       // 주문 담기: 규격(있으면)·수량 고르고 장바구니 또는 바로 구매
@@ -298,7 +325,7 @@
       '<div class="qty"><span style="font-weight:700">수량</span><div><button data-q="-1" aria-label="빼기">−</button><b>' + order.qty + '</b><button data-q="1" aria-label="더하기">+</button></div></div>' +
       '<div class="sum"><span>상품 금액</span><b>' + sub.toLocaleString('ko-KR') + '원</b></div>' +
       '<p class="note">' + note + '</p>' +
-      '<div class="two"><button class="btn white" id="goCart"' + (unit > 0 ? '' : ' disabled') + '>장바구니 담기</button><button class="btn" id="goBuy"' + (unit > 0 ? '' : ' disabled') + '>바로 구매</button></div></div>';
+      '<div class="two"><button class="btn white" id="goCart"' + (unit > 0 ? '' : ' disabled') + '>장바구니 담기</button><button class="btn" id="goBuy"' + (unit > 0 ? '' : ' disabled') + '>결제하기</button></div></div>';
   }
 
   async function toggleLike() {
@@ -314,20 +341,93 @@
     PS.toast(liked ? '찜했어요!' : '찜을 취소했어요');
   }
 
-  async function startChat() {
-    if (!PS.requireLogin()) return;
-    var btn = document.getElementById('chatBtn');
-    btn.disabled = true;
-    var found = await sb.from('chats').select('id').eq('product_id', id).eq('buyer_id', PS.user.id).maybeSingle();
-    var chatId = found.data && found.data.id;
-    if (!chatId) {
-      var ins = await sb.from('chats').insert({ product_id: id, buyer_id: PS.user.id, seller_id: product.seller_profile_id }).select('id').single();
-      if (ins.error) { btn.disabled = false; PS.toast('채팅을 열지 못했어요. 다시 해 주세요'); return; }
-      chatId = ins.data.id;
-      await PS.track('chat_start', { product_id: id });
-    }
-    location.href = '/chat/' + chatId;
+  // ---- 상품 문의 (게시판형 Q&A: 구매자가 묻고 판매자가 답함) ----
+  var QNA_ERR = {
+    login_required: '로그인이 필요해요', not_found: '물건을 찾을 수 없어요', own_product: '내 물건에는 문의할 수 없어요',
+    blocked: '차단한(또는 나를 차단한) 판매자에게는 문의할 수 없어요', bad_input: '2자 이상 500자 이하로 써 주세요',
+    contact: '전화번호·메신저·이메일·링크는 남길 수 없어요', offsite: '계좌·직거래·가격 흥정 이야기는 남길 수 없어요. 구매는 결제하기로 해 주세요',
+    too_many: '오늘은 문의를 더 남길 수 없어요. 내일 다시 해 주세요'
+  };
+  var questions = [];
+  async function loadQna() {
+    var box = document.getElementById('qna');
+    if (!box) return;
+    var r = await sb.rpc('get_product_questions', { p_product: id });
+    questions = r.error ? [] : (r.data || []);
+    drawQna();
+    if (location.hash === '#qna') box.scrollIntoView();
   }
+  function drawQna() {
+    var box = document.getElementById('qna');
+    var mine = PS.user && PS.user.id === product.seller_profile_id;
+    box.innerHTML = '<div class="qna-hd"><h2>상품 문의 ' + questions.length + '</h2>' +
+        (mine ? '' : '<button type="button" class="btn white small" id="askBtn2">문의하기</button>') + '</div>' +
+      '<p class="qna-guide">' + (mine ? '받은 문의에 답해 주세요. 연락처·계좌·직거래·가격 흥정 이야기는 남길 수 없어요.'
+        : '물건 상태·규격·배송을 판매자에게 물어보세요. 답변이 달리면 알림으로 알려 드려요.') + '</p>' +
+      (questions.length ? questions.map(function (q) {
+        var hidden = q.is_secret && q.question == null;
+        return '<div class="qa" data-qid="' + q.id + '">' +
+          '<div class="q"><i>Q</i><span' + (hidden ? ' class="secret"' : '') + '>' + (hidden ? '🔒 비밀 문의예요' : (q.is_secret ? '🔒 ' : '') + PS.esc(q.question)) + '</span></div>' +
+          '<div class="sm">' + PS.esc(hidden ? '' : (q.asker_name || '구매자') + ' · ') + PS.ago(q.created_at) +
+            (q.answered_at ? '' : '<span class="wait">답변 대기</span>') +
+            (q.mine && !q.answer ? '<button type="button" data-del="' + q.id + '">지우기</button>' : '') + '</div>' +
+          (q.answer ? '<div class="a"><i>A</i><span>' + PS.esc(q.answer) + '</span></div>' : '') +
+          (q.can_answer ? '<div class="ans-box"><button type="button" class="btn ' + (q.answer ? 'white ' : '') + 'small" data-ans="' + q.id + '" style="margin-top:8px;width:auto;padding:0 16px">' + (q.answer ? '답변 고치기' : '답변하기') + '</button></div>' : '') +
+          '</div>';
+      }).join('') : '<p style="color:var(--sub);font-size:15px;padding:16px 0">' + (mine ? '아직 받은 문의가 없어요' : '아직 문의가 없어요. 궁금한 점을 물어보세요') + '</p>');
+    var a2 = document.getElementById('askBtn2');
+    if (a2) a2.onclick = openAsk;
+  }
+  document.addEventListener('click', async function (e) {
+    var del = e.target.closest('[data-del]');
+    if (del) {
+      if (!confirm('이 문의를 지울까요?')) return;
+      var r = await sb.rpc('delete_product_question', { p_id: Number(del.dataset.del) });
+      if (r.data === 'ok') { PS.toast('문의를 지웠어요'); loadQna(); } else PS.toast('지우지 못했어요');
+      return;
+    }
+    var ans = e.target.closest('[data-ans]');
+    if (ans) {
+      var q = questions.filter(function (x) { return String(x.id) === ans.dataset.ans; })[0];
+      var wrap = ans.parentNode;
+      wrap.innerHTML = '<textarea class="input" maxlength="1000" aria-label="답변 내용" placeholder="물건에 대한 답을 적어 주세요">' + PS.esc((q && q.answer) || '') + '</textarea>' +
+        '<div class="ans-btns"><button type="button" class="btn small" data-save="' + ans.dataset.ans + '">답변 올리기</button><button type="button" class="btn white small" data-cancel="1">취소</button></div>';
+      wrap.querySelector('textarea').focus();
+      return;
+    }
+    if (e.target.closest('[data-cancel]')) { drawQna(); return; }
+    var save = e.target.closest('[data-save]');
+    if (save) {
+      var text = save.closest('.ans-box').querySelector('textarea').value.trim();
+      save.disabled = true;
+      var res = await sb.rpc('answer_product_question', { p_id: Number(save.dataset.save), p_answer: text });
+      save.disabled = false;
+      if (res.data === 'ok') { PS.toast('답변을 올렸어요'); PS.track('qna_answer', { product_id: id }); loadQna(); if (PS.refreshQnaDot) PS.refreshQnaDot(); }
+      else PS.toast(QNA_ERR[res.data] || '올리지 못했어요. 잠시 후 다시 해 주세요');
+    }
+  });
+  function openAsk() {
+    if (!PS.requireLogin()) return;
+    if (PS.user.id === product.seller_profile_id) { PS.toast(QNA_ERR.own_product); return; }
+    document.getElementById('qSheet').classList.add('show');
+    sheetBg.classList.add('show');
+    setTimeout(function () { document.getElementById('qText').focus(); }, 200);
+  }
+  document.getElementById('qSend').addEventListener('click', async function () {
+    var btn = this, text = document.getElementById('qText').value.trim();
+    if (text.length < 2) { PS.toast(QNA_ERR.bad_input); return; }
+    btn.disabled = true;
+    var r = await sb.rpc('ask_product_question', { p_product: id, p_question: text, p_secret: document.getElementById('qSecret').checked });
+    btn.disabled = false;
+    if (r.data !== 'ok') { PS.toast(QNA_ERR[r.data] || '문의를 남기지 못했어요. 잠시 후 다시 해 주세요'); return; }
+    PS.track('qna_ask', { product_id: id });
+    document.getElementById('qText').value = '';
+    document.getElementById('qSecret').checked = false;
+    closeSheet();
+    PS.toast('문의를 남겼어요. 답변이 달리면 알려 드릴게요');
+    await loadQna();
+    document.getElementById('qna').scrollIntoView({ behavior: 'smooth' });
+  });
 
   // 아래로 내리면: 추천 · 비슷한 물품 · 판매자의 다른 물품
   async function renderRecs(seller) {
@@ -366,7 +466,7 @@
   var sheet = document.getElementById('sheet');
   var sheetBg = document.getElementById('sheetBg');
   function openSheet() { sheet.classList.add('show'); sheetBg.classList.add('show'); }
-  function closeSheet() { sheet.classList.remove('show'); document.getElementById('optSheet').classList.remove('show'); sheetBg.classList.remove('show'); }
+  function closeSheet() { sheet.classList.remove('show'); document.getElementById('optSheet').classList.remove('show'); document.getElementById('qSheet').classList.remove('show'); sheetBg.classList.remove('show'); }
   document.getElementById('optSheet').addEventListener('click', function (e) {
     var b = e.target.closest('button');
     if (!b || b.disabled) return;

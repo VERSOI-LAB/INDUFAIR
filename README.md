@@ -8,8 +8,8 @@
 | `/` | `index.html` | 판다/산다 큰 버튼 + 방금 올라온 물건 |
 | `/sell` | `sell.html` | 사진 → AI 인식 → 가격(시세 추천) → 설명(선택) → 지역(GPS) → 등록 |
 | `/buy` | `buy.html` | 검색 + 카테고리 칩 + 당근식 목록 |
-| `/product/:id` | `product.html` | 사진 슬라이드, 가격, 찜·전화·채팅 |
-| `/chat`, `/chat/:id` | `chat.html` | 채팅 목록 / 채팅방 (실시간, 읽음 표시) |
+| `/product/:id` | `product.html` | 사진 슬라이드, 가격, 찜·상품 문의(Q&A)·결제하기 |
+| `/qna` | `qna.html` | 상품 문의함: 받은 문의(답하기) / 내가 한 문의(답변 확인). 탭바 '문의' (옛 `/chat` 주소는 여기로 넘김) |
 | `/mypage` | `mypage.html` | 내 물건(판매중·판매완료), 통계, 찜 |
 | `/login` | `login.html` | 이메일 로그인/가입 한 화면 |
 | `/support`, `/support/:id` | `support.html` | 정부 지원사업 공고 (기업마당에서 매일 2번 자동 수집, 마감 임박순·분야·지역 필터) |
@@ -41,7 +41,7 @@
 
 ## DB
 `supabase/migrations/20261002_pandasanda_simple_market.sql` 을 Supabase SQL Editor 에서 한 번 실행하세요.
-(9개 카테고리, products 단순화, chats/messages + RLS + 실시간, 찜/채팅 수 자동 집계)
+(9개 카테고리, products 단순화, 찜 수 자동 집계. 그 파일의 chats/messages 는 `20261208_chat_off_product_qna.sql` 로 닫힘)
 
 ## 로컬 실행
 ```bash
@@ -58,7 +58,7 @@ python3 dev-server.py   # http://localhost:8743 (vercel.json 의 clean URL 흉�
 - 측정: `install_hint`(안내 봄), `install_click`(플레이스토어로 이동)
 
 ## 유료 서비스 (업체 플랜 · 이용권 · 광고) — 계좌이체 + 팝빌
-토스페이먼츠는 채팅이 있는 서비스를 받지 않아서 쓰지 않는다. 회원 간 거래 대금은 계속 다루지 않고, 회사 자신의 서비스 이용요금만 회사 통장으로 받는다.
+회사 자신의 서비스 이용요금(업체 플랜·이용권·광고)은 토스페이먼츠가 아니라 회사 통장 계좌이체로 받는다. 회원 간 거래(물건)는 아래 "채팅 종료 · 상품 문의 · 결제하기"의 토스페이먼츠 결제하기로.
 `supabase/migrations/20261127_billing.sql` + Edge Function `bank-sync` (Verify JWT 끔) + 화면 `/biz-premium`(업체 플랜), `/admin/billing`(운영자), `/ads`(광고 안내·문의).
 
 | 상품 | 공급가액 (부가세 별도) | 입금액 | 내용 |
@@ -112,29 +112,42 @@ python3 dev-server.py   # http://localhost:8743 (vercel.json 의 clean URL 흉�
 - 같은 글은 한 번만 (`story_auto_posts`). 이야기 자동 검토의 "링크 2개 이상 숨김" 규칙에 걸리지 않게 주소는 `pandasanda.com/…` 꼴로 쓰고, 게시판 화면이 판다산다·네이버 블로그 주소만 누를 수 있는 링크로 바꿔 보여 줌
 - 미리 보기: 운영자 토큰으로 `{ "weekly": true, "dry_run": true }` (또는 `daily`)
 
+## 채팅 종료 · 상품 문의 · 결제하기 (2026-12, 토스페이먼츠 입점 보완)
+토스페이먼츠 심사: ① 회원 간 채팅이 있으면 입점 불가 (관련 문구가 남아도 안 됨) ② 상품은 정찰제, '결제하기' 버튼과 결제창이 보여야 함.
+`supabase/migrations/20261208_chat_off_product_qna.sql` + Edge Function `qna-push` (Verify JWT 끔) + `PS.SAFE_PAY = true`.
+
+- **채팅 없앰**: `chat.html`·`chat-push` 함수 삭제, `/chat` → `/qna` 로 넘김. DB 는 chats/messages 를 회원이 읽고 쓰지 못하게 막고(실시간·푸시 트리거·`start_direct_chat` 제거), 남은 기록은 회사만 보관하다가 **2027-06-08** 에 cron(`purge-old-chats`)이 지움 (개인정보처리방침에 적은 날짜). 배포된 `chat-push` 함수는 `supabase functions delete chat-push`
+- **상품 문의 (게시판형 Q&A)**: 물건 화면 아래 '상품 문의' 목록 + 문의하기 시트(비밀 문의 가능). 판매자는 같은 화면에서 답변. 문의함 `/qna`, 탭바 '문의' 배지 = 답 안 한 받은 문의 + 안 본 답변
+  - 쓰기는 함수로만: `ask_product_question`, `answer_product_question`, `delete_product_question`(답변 전 본인), 읽기 `get_product_questions`(비밀 문의는 가림), `my_product_questions('received'|'sent')`, `qna_badge`, `mark_answers_seen`
+  - 전화번호·이메일·링크·카톡/오픈채팅·계좌·직거래·네고/할인 문구는 저장하지 않음 (`qna_text_problem`, 결과 `contact`·`offsite`). 하루 20건
+  - 물건의 `inquiry_count` 는 이제 문의 수 (화면 표기 '문의')
+  - 운영 숨김: `update product_questions set hidden = true where id = ...;`
+- **결제하기**: 정찰제. 물건 화면 버튼 = 찜 · 상품 문의 · 결제하기 (규격·수량 고르고 장바구니 또는 결제하기 → `/checkout` 토스 결제위젯). 가격 0원(예전 '가격 협의') 물건은 '가격 준비 중', 안전결제 판매자가 아니면 '결제 준비 중'으로 비활성. 물건 수정 화면의 '가격 협의'도 없앰
+- 배포 순서: SQL 실행 → `supabase functions deploy qna-push --no-verify-jwt` → 사이트 배포. **`PS.TOSS_CLIENT_KEY` 는 지금 토스 문서용 테스트 키** — 계약 후 받은 실제 키(위젯 `live_gck_…`)로, 서버 `TOSS_SECRET_KEY` 도 짝 맞춰 바꿀 것
+- 이용약관(제2·8·10·11·13·14조, 제5장 제15조~제15조의4)·개인정보처리방침·`/policy` 는 **2026-12-15 시행**으로 적어 둠 (12-08 공지, 홈 띠 `POLICY_NOTICE`)
+
 ## 안전결제 판매자
-토스페이먼츠 정책상 비사업자 개인의 판매 대금 정산(C2C)은 안 되므로, 안전결제(구매하기·카드결제·정산)는 **승인된 사업자 판매자**만 쓸 수 있다.
-개인 판매자 물건은 채팅으로 직접 거래. 조건은 `supabase/migrations/20261112_pay_sellers.sql` 참고 (주문 생성 트리거와 `toss-confirm` 에서도 막음).
+토스페이먼츠 정책상 비사업자 개인의 판매 대금 정산(C2C)은 안 되므로, 결제하기(카드결제·정산)는 **승인된 사업자 판매자**만 쓸 수 있다.
+개인 판매자 물건은 올릴 수 있지만 '결제 준비 중'으로 결제가 열리지 않는다. 조건은 `supabase/migrations/20261112_pay_sellers.sql` 참고 (주문 생성 트리거와 `toss-confirm` 에서도 막음).
 
 - 판매자: `/pay-seller` 에서 사업자 인증 → 통신판매업 신고번호(또는 면제) 신청
 - 운영자 승인: `select approve_pay_seller('<profile_id>');` / 반려: `select reject_pay_seller('<profile_id>', '사유');`
 - 신청 대기 목록: `select profile_id, company_name, biz_reg_no, mail_order_no, mail_order_exempt, mail_order_cert_path, pay_requested_at from business_verifications where pay_status = 'requested';`
 
-## 직접 거래 신뢰 장치 (거래 후기 · 사기 신고)
-개인 판매자 물건은 앱 밖에서 결제하고 플랫폼은 돈을 다루지 않는다. 대신 `supabase/migrations/20261112_trust.sql`:
+## 신뢰 장치 (거래 후기 · 사기 신고)
+`supabase/migrations/20261112_trust.sql`:
 
-- **거래 후기**: 양쪽이 모두 메시지를 보낸 채팅방, 또는 수령 완료된 안전결제 주문의 상대에게 거래마다 한 번 (좋았어요/보통/별로 + 한 줄). 프로필 '받은 후기' 탭, 상품·채팅 화면에 요약
-- **사기 신고**: 상품·채팅·프로필에서. 한 사람이 같은 상대는 한 번, 하루 10건까지. 서로 다른 3명 이상이 신고(기각 제외)하거나 운영자가 확정하면 그 사람의 상품·채팅·프로필에 주의 표시
-- **안전 수칙**: 안전결제가 아닌 상품·채팅에 직접 거래 수칙, 상대가 보낸 계좌번호에는 송금 전 조회 안내
+- **거래 후기**: 수령 완료된 결제하기 주문의 상대에게 거래마다 한 번 (좋았어요/보통/별로 + 한 줄). 프로필 '받은 후기' 탭, 상품 화면에 요약
+- **사기 신고**: 상품·프로필에서. 한 사람이 같은 상대는 한 번, 하루 10건까지. 서로 다른 3명 이상이 신고(기각 제외)하거나 운영자가 확정하면 그 사람의 상품·프로필에 주의 표시
 - 운영: `select * from user_reports where status = 'open' order by created_at desc;` → `update user_reports set status = 'confirmed' | 'dismissed' where id = ...;` 부적절한 후기는 `delete from trade_reviews where id = ...;`
 
-## 채팅 알림
-- **사이트를 열어 둔 동안**: 어느 화면에서든 새 메시지가 오면 탭바 채팅 배지(숫자)·브라우저 탭 제목 `(n)`·화면 위 알림 띠. 채팅 목록은 자동으로 새로 고침 (`js/app.js` 의 `watchMessages`)
-- **사이트를 닫아도 (웹 푸시)**: `sw.js` + `manifest.webmanifest` + `supabase/migrations/20261112_chat_push.sql` + Edge Function `chat-push`
-  - 채팅 목록 위 "알림 켜기" 또는 설정 › 채팅 알림에서 켬. 기기(브라우저)마다 따로
+## 알림 (웹 푸시)
+- **사이트를 열어 둔 동안**: 탭바 '문의' 배지(숫자)·브라우저 탭 제목 `(n)` (화면을 다시 볼 때 새로 고침)
+- **사이트를 닫아도**: `sw.js` + `manifest.webmanifest` + `push_subscriptions`(`20261112_chat_push.sql` 에서 만든 표) + Edge Function `qna-push`(상품 문의·답변), `community-push`, `rfq-push`, `journeys` 등
+  - 문의함 위 "알림 켜기" 또는 설정 › 이 기기 알림에서 켬. 기기(브라우저)마다 따로
   - 아이폰은 Safari에서 "홈 화면에 추가"한 뒤 홈 화면 앱에서만 켤 수 있음 (iOS 16.4+)
-  - 그 채팅방을 보고 있으면 알림을 띄우지 않음. 로그아웃하면 그 기기 알림은 꺼짐
-  - Edge Function 비밀값: `VAPID_PUBLIC_KEY`(= `js/app.js` 의 `PS.VAPID_PUBLIC_KEY`), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`(mailto:...). `chat-push` 는 Verify JWT 끔
+  - 로그아웃하면 그 기기 알림은 꺼짐
+  - Edge Function 비밀값: `VAPID_PUBLIC_KEY`(= `js/app.js` 의 `PS.VAPID_PUBLIC_KEY`), `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`
 
 ## 마케팅 측정
 `supabase/migrations/20261122_marketing_events.sql` 실행 → 사이트 안 행동이 `marketing_events` 에 쌓인다 (쿠키 없음, 로봇 제외, 90일 뒤 자동 삭제).
@@ -147,7 +160,7 @@ python3 dev-server.py   # http://localhost:8743 (vercel.json 의 clean URL 흉�
 | `login_start` | 카카오 로그인 버튼 누름 |
 | `home_view`, `home_cta_click` | 홈 보기 / 홈에서 판매·구매·검색·지원사업·물건 누름 (A/B 문구 포함) |
 | `product_create` | 물건 등록 |
-| `chat_start` | 물건에서 새 채팅 시작 |
+| `qna_ask`, `qna_answer` | 상품 문의 남김 / 판매자 답변 (예전 `chat_start` 자리) |
 | `biz_create` | 업체 소개 처음 등록 |
 | `alert_subscribe` | 키워드 알림 / 지원사업 마감 알림 켬 |
 | `share` | 공유 (물건·업체·지원사업·이야기·초대) |
@@ -196,8 +209,8 @@ select v.props->>'variant' as variant,
 |---|---|---|---|
 | `consent_reconfirm` | 광고 수신 동의 후 23개월 (2년 재확인, 정보통신망법 제50조 제8항) | 법정 안내 | 푸시·이메일 |
 | `premium_expiring` | 플랜·첫 달 무료·초대 보상이 3일 안에 끝나는데 연장 주문 없음 | 정보성 | 푸시·이메일 |
-| `product_stale_7` | 물건 올린 지 7일, 채팅 0건 | 정보성 | 푸시·이메일 |
-| `product_stale_3` | 물건 올린 지 3일, 채팅 0건 | 정보성 | 푸시 |
+| `product_stale_7` | 물건 올린 지 7일, 문의 0건 | 정보성 | 푸시·이메일 |
+| `product_stale_3` | 물건 올린 지 3일, 문의 0건 | 정보성 | 푸시 |
 | `welcome_diagnose` | 가입 다음 날, 진단·마감 알림 안 함 | 정보성 | 푸시·이메일 |
 | `biz_weekly` | 업체 주인, 월요일 (지난주 조회수) | 정보성 | 푸시·이메일 |
 | `biz_upsell` | 플랜 없는 업체 조회 30회 이상, 30일에 한 번 | **광고성** | 동의한 채널만 |
@@ -213,7 +226,7 @@ select v.props->>'variant' as variant,
 설정
 1. 마이그레이션 실행, `supabase functions deploy journeys --no-verify-jwt`
 2. 이메일(선택): resend.com 가입 → 도메인(pandasanda.com) 인증 → Edge Function 비밀값 `RESEND_API_KEY`, `EMAIL_FROM`(예: `판다산다 <noreply@pandasanda.com>`). 없으면 푸시만 나감
-3. 웹 푸시는 채팅 알림과 같은 VAPID 비밀값을 씀
+3. 웹 푸시는 상품 문의 알림과 같은 VAPID 비밀값을 씀
 
 운영
 - 미리보기 (보내지 않음, 운영자 키 필요):
@@ -262,11 +275,11 @@ select s.props->>'journey' as journey, count(*) as sent,
 
 - 구매자: 찾는 물건을 올림 (14일 열림, 동시에 5건·하루 10건까지, 제목·내용에 전화번호 쓰면 막음)
 - 업체(운영 중인 업체 소개가 있는 사람): 견적 1건씩. **30일 기준 무료 3건 · 프로 30건 · 비즈 무제한**, 다 쓰면 견적권 1장씩 → 그것도 없으면 플랜·이용권 안내 (아래 "유료 서비스")
-- 구매자 정보는 공개되지 않음. 견적은 구매자와 낸 업체만 보고, **채팅은 구매자만 시작** (첫 메시지에 어떤 요청인지 자동으로 남김)
+- 구매자 정보는 공개되지 않음. 견적은 구매자와 낸 업체만 보고, 마음에 들면 **구매자가 업체 화면(전화하기)으로 연락** (회원 간 채팅은 없음)
 - 알림: 새 요청 → 같은 분류·지역 업체 주인 30명까지(같은 분류+지역 → 같은 분류 → 같은 지역 순), 새 견적 → 구매자. 웹 푸시
 - 들어오는 곳: 홈 띠, 산다에서 검색 결과가 없을 때 "'○○' 구해요 올리고 견적 받기", 마이 › 구해요·받은 견적, 업체 소개 관리
 - 쓰기는 모두 함수(`create_rfq`, `submit_quote`, `close_rfq`)로만, 읽기는 `rfq_view`·`my_rfqs`
-- 측정: `rfq_create`, `rfq_quote`, `rfq_chat`, `rfq_close`, `rfq_quota_full`(한도·이용권 다 씀 → 플랜 안내 봄), `rfq_cta`, 서버 `rfq_notified`
+- 측정: `rfq_create`, `rfq_quote`, `rfq_contact`(업체 보고 연락하기 누름, 예전 `rfq_chat`), `rfq_close`, `rfq_quota_full`(한도·이용권 다 씀 → 플랜 안내 봄), `rfq_cta`, 서버 `rfq_notified`
 
 운영 확인:
 ```sql
@@ -278,7 +291,7 @@ select category, count(*) as requests, count(*) filter (where quote_count = 0) a
 설정: 마이그레이션 실행 → `supabase functions deploy rfq-push --no-verify-jwt`
 
 ### 설비 일괄 처분 (처분해요)
-구해요를 뒤집은 것: 공장이 설비 목록·사진(10장)·처분 사유·희망 시기를 올리면 매입 업체가 **매입 제안가**를 보냄. 같은 표(`rfq_requests.kind = 'sell'`)·견적·채팅·알림을 씀. 매입 제안 한도는 따로: **30일 기준 무료 0건 · 프로 3건 · 비즈 10건**, 그 밖에는 매입 제안권 1장씩. 30일 동안 열림.
+구해요를 뒤집은 것: 공장이 설비 목록·사진(10장)·처분 사유·희망 시기를 올리면 매입 업체가 **매입 제안가**를 보냄. 같은 표(`rfq_requests.kind = 'sell'`)·견적·알림을 씀. 매입 제안 한도는 따로: **30일 기준 무료 0건 · 프로 3건 · 비즈 10건**, 그 밖에는 매입 제안권 1장씩. 30일 동안 열림.
 - 화면: `/rfq?k=sell`(목록 탭), `/rfq/new?kind=sell`(올리기), 상세는 같은 `/rfq/:id`. 안내 페이지 `/liquidation`(검색 유입용, FAQ 구조화 데이터)
 - 들어오는 곳: 판다(물건 올리기) 첫 화면 "공장 정리·이전으로 설비가 많나요?", 마이 › 구해요·처분, 구해요 목록 탭
 - SQL: `supabase/migrations/20261123_rfq_sell.sql` (열 추가 + `create_rfq`·`rfq_view`·`my_rfqs` 확장, 예전 호출도 그대로 동작). **SQL 실행 → `rfq-push` 다시 배포 → 사이트 배포** 순서

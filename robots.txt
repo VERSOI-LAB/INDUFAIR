@@ -8,7 +8,7 @@ Disallow: /pay-success
 Disallow: /pay-fail
 Disallow: /purchases
 Disallow: /sales
-Disallow: /chat
+Disallow: /qna
 Disallow: /favorites
 Disallow: /recent
 Disallow: /edit

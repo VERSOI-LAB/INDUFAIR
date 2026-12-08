@@ -235,10 +235,9 @@
     }
     bar.innerHTML =
       '<button class="heart' + (liked ? ' on' : '') + '" id="heartBtn" aria-label="찜하기" aria-pressed="' + liked + '">' + PS.icon3d('heart', 34) + '</button>' +
-      (biz.phone ? '<a class="btn white" href="tel:' + PS.esc(biz.phone.replace(/[^0-9+]/g, '')) + '">' + PS.icon('phone', 20) + ' 전화하기</a>' : '') +
-      '<button class="btn" id="chatBtn">' + PS.icon3d('chat', 28) + ' 채팅하기</button>';
+      (biz.phone ? '<a class="btn" href="tel:' + PS.esc(biz.phone.replace(/[^0-9+]/g, '')) + '">' + PS.icon('phone', 20) + ' 전화하기</a>'
+        : '<button class="btn white" disabled>전화번호를 올리지 않은 업체예요</button>');
     $('heartBtn').addEventListener('click', toggleLike);
-    $('chatBtn').addEventListener('click', startChat);
   }
 
   async function toggleLike() {
@@ -252,20 +251,6 @@
       : await sb.from('business_likes').delete().eq('profile_id', PS.user.id).eq('business_id', id);
     if (res.error && res.error.code !== '23505') { PS.toast('잠시 후 다시 해 주세요'); return; }
     PS.toast(liked ? '찜했어요!' : '찜을 취소했어요');
-  }
-
-  async function startChat() {
-    if (!PS.requireLogin()) return;
-    var btn = $('chatBtn');
-    btn.disabled = true;
-    var found = await sb.from('chats').select('id').eq('business_id', id).eq('buyer_id', PS.user.id).maybeSingle();
-    var chatId = found.data && found.data.id;
-    if (!chatId) {
-      var ins = await sb.from('chats').insert({ business_id: id, buyer_id: PS.user.id, seller_id: biz.owner_id }).select('id').single();
-      if (ins.error) { btn.disabled = false; PS.toast('채팅을 열지 못했어요. 다시 해 주세요'); return; }
-      chatId = ins.data.id;
-    }
-    location.href = '/chat/' + chatId;
   }
 
   // ---------- 더 보기: 본인은 관리, 남은 신고 ----------

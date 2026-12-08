@@ -2,7 +2,7 @@
 //   { run: true }                      실제로 보냄
 //   { dry_run: true, only?: "biz_weekly" }  누구에게 무엇이 갈지 목록만 돌려줌 (보내지 않음, 기록 안 함)
 //   dry_run·only 는 운영자만 (Authorization: Bearer <service_role 키>). 실제 발송은 08~21시에만, 30분 안 재실행은 무시
-// 비밀값: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (채팅 알림과 같음)
+// 비밀값: VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (상품 문의 알림과 같음)
 //         RESEND_API_KEY(선택: 없으면 이메일 없이 푸시만), EMAIL_FROM(예: 판다산다 <noreply@pandasanda.com>, Resend 에서 도메인 인증)
 // 규칙: supabase/migrations/20261122_journeys.sql 맨 위 설명
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
