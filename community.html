@@ -326,7 +326,7 @@ function safeLinks(h) {
       $('pvLikeN').textContent = n > 0 ? n : '';
     });
 
-    // 프로필(사진·이름)을 누르면: 프로필 보기 / 채팅하기 / 차단
+    // 프로필(사진·이름)을 누르면: 프로필 보기 / 차단
     body.addEventListener('click', function (e) {
       var b = e.target.closest('[data-who]'); if (!b) return;
       var uid = b.dataset.who;
@@ -415,7 +415,7 @@ function safeLinks(h) {
       })
       .subscribe();
 
-    // 내 글: 댓글 알림이 꺼져 있으면 켜기 안내 (채팅 알림과 같은 구독을 씀)
+    // 내 글: 댓글 알림이 꺼져 있으면 켜기 안내 (문의 알림과 같은 구독을 씀)
     function drawPush() {
       var box = $('pvPush'); if (!box) return;
       var st = PS.push.state();
@@ -462,7 +462,7 @@ function safeLinks(h) {
     });
   }
 
-  // 사람 메뉴: 프로필 보기, 채팅하기, 차단하기/풀기
+  // 사람 메뉴: 프로필 보기, 차단하기/풀기
   async function userSheet(uid, who) {
     var name = who.name || '이웃';
     var isMe = PS.user && PS.user.id === uid;
@@ -470,10 +470,7 @@ function safeLinks(h) {
     sheet('<div class="us-row"><div class="pv-av">' + PS.avatarHtml(who.avatar_url) + '</div><b>' + PS.esc(name) + '</b></div>' +
       '<a class="btn white" href="' + PS.profileUrl(uid) + '">프로필 보기</a>' +
       (isMe ? '' :
-        (blocked ? '' : '<button type="button" class="btn" id="usChat" style="margin-top:10px">' + PS.icon('chat', 20) + ' 채팅하기</button>') +
         '<button type="button" class="btn white" id="usBlock" style="margin-top:10px;color:' + (blocked ? 'var(--text)' : 'var(--danger)') + '">' + (blocked ? '차단 풀기' : '차단하기') + '</button>'));
-    var c = document.getElementById('usChat');
-    if (c) c.onclick = function () { c.disabled = true; PS.startDirectChat(uid).then(function () { c.disabled = false; }); };
     var bl = document.getElementById('usBlock');
     if (bl) bl.onclick = function () {
       PS.toggleBlock(uid, name, function () { closeSheet(); location.reload(); });

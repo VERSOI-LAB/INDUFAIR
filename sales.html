@@ -30,7 +30,7 @@
     <h1>판매관리</h1>
   </header>
   <main class="page">
-    <div class="stats" id="stats"><div><b>-</b><span>조회수</span></div><div><b>-</b><span>찜수</span></div><div><b>-</b><span>채팅수</span></div></div>
+    <div class="stats" id="stats"><div><b>-</b><span>조회수</span></div><div><b>-</b><span>찜수</span></div><div><b>-</b><span>문의수</span></div></div>
     <a class="btn" href="/sell" style="margin-top:12px"><i data-icon3d="camera" data-size="32"></i> 판다 · 새 물건 팔기</a>
     <div class="tabs" id="tabs" role="tablist"></div>
     <div id="filter" hidden></div>
@@ -74,7 +74,7 @@
     soldAt = {};
     if (!sr.error) (sr.data || []).forEach(function (x) { soldAt[x.id] = x.sold_at; });
     var sum = function (k) { return products.reduce(function (a, p) { return a + (p[k] || 0); }, 0).toLocaleString('ko-KR'); };
-    $('stats').innerHTML = '<div><b>' + sum('view_count') + '</b><span>조회수</span></div><div><b>' + sum('like_count') + '</b><span>찜수</span></div><div><b>' + sum('inquiry_count') + '</b><span>채팅수</span></div>';
+    $('stats').innerHTML = '<div><b>' + sum('view_count') + '</b><span>조회수</span></div><div><b>' + sum('like_count') + '</b><span>찜수</span></div><div><b>' + sum('inquiry_count') + '</b><span>문의수</span></div>';
     orders = await PS.myOrders('seller');
     buyers = await PS.publicProfiles(orders.map(function (o) { return o.buyer_id; }));
     if (!PS.SAFE_PAY && !orders.length && tab === 'orders') tab = 'selling';
@@ -112,7 +112,7 @@
         : '<div class="payacct need"><div><b>정산 받을 계좌를 등록해 주세요</b><span>계좌가 있어야 판매 대금을 받을 수 있어요</span></div>' +
           '<button type="button" class="btn small" id="acctBtn">등록</button></div>';
       if (!PS.SAFE_PAY) acct = '';
-      else if (!payable) acct = '<div class="payacct need"><div><b>안전결제로 팔고 싶다면</b><span>사업자 판매자는 신청하면 구매자가 바로 카드결제할 수 있어요. 사업자가 아니면 채팅으로 직접 거래해요</span></div>' +
+      else if (!payable) acct = '<div class="payacct need"><div><b>안전결제로 팔고 싶다면</b><span>사업자 판매자로 신청·승인되면 물건에 결제하기 버튼이 열려 구매자가 바로 결제할 수 있어요</span></div>' +
         '<a class="btn small" href="/pay-seller">신청</a></div>' + (account ? acct : '');
       var shown = orders.filter(function (o) { return filter.test(PS.orderTexts(o, buyers, 'seller'), o.paid_at || o.created_at); });
       $('list').innerHTML = acct + (filter.active() && orders.length ? '<p class="lf-count">' + shown.length + '건</p>' : '') + (orders.length

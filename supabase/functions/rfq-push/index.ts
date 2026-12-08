@@ -2,7 +2,7 @@
 //   { rfq_id }   새 요청 → 같은 분류·지역 업체 주인 30명까지 (rfq_targets)
 //   { quote_id } 새 견적 → 요청한 사람
 //   kind = sell(처분해요)이면 "설비 처분 · 매입 제안" 문구
-// 방금 생긴 것만(5분), 요청 알림은 한 번만(notified_count). 비밀값: VAPID_* (채팅 알림과 같음)
+// 방금 생긴 것만(5분), 요청 알림은 한 번만(notified_count). 비밀값: VAPID_* (상품 문의 알림과 같음)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     const biz = (q as any).businesses?.name || "업체";
     const sent = await pushTo(admin, [r.buyer_id], {
       title: (r.kind === "sell" ? "매입 제안이 도착했어요 · " : "견적이 도착했어요 · ") + clip(r.title, 24),
-      body: clip(biz, 20) + (q.price != null ? " · " + won(q.price) : "") + " — 확인하고 채팅으로 이어 가세요",
+      body: clip(biz, 20) + (q.price != null ? " · " + won(q.price) : "") + " — 확인하고 업체 화면에서 연락해 보세요",
       url: "/rfq/" + r.id + "?jm=rfq_quote",
       tag: "rfq-quote-" + r.id,
     });

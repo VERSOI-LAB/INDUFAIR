@@ -102,10 +102,6 @@
       "destination": "/api/page?type=event&id=:id"
     },
     {
-      "source": "/chat/:id",
-      "destination": "/chat?id=:id"
-    },
-    {
       "source": "/profile/:id",
       "destination": "/profile?id=:id"
     },
@@ -152,6 +148,18 @@
           "value": "public, max-age=31536000, immutable"
         }
       ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/chat",
+      "destination": "/qna",
+      "permanent": true
+    },
+    {
+      "source": "/chat/:id",
+      "destination": "/qna",
+      "permanent": true
     }
   ]
 }

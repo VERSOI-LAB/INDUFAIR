@@ -166,7 +166,7 @@ async function buyPage(area, cat) {
     itemListElement: rows.slice(0, 30).map(function (p, i) { return { '@type': 'ListItem', position: i + 1, url: L.SITE + '/product/' + p.id, name: p.title }; })
   };
   return {
-    index: index, url: url, title: name + ' 중고 매물 ' + rows.length + '건 · 산업용품 직거래 - 판다산다',
+    index: index, url: url, title: name + ' 중고 매물 ' + rows.length + '건 · 산업용품 중고 거래 - 판다산다',
     desc: desc, bar: name, back: '/buy', body: body, ld: ld, track: ['seo_view', { kind: area ? 'area' : 'cat', area: area || '', cat: cat || '', n: rows.length }]
   };
 }

@@ -106,7 +106,7 @@
     main.innerHTML =
       '<nav class="rq-tabs"><a href="' + qs('buy', cat) + '"' + (sell ? '' : ' class="on"') + '>구해요</a><a href="' + qs('sell', cat) + '"' + (sell ? ' class="on"' : '') + '>설비 처분</a></nav>' +
       (sell
-        ? '<div class="rq-hero" style="background:linear-gradient(135deg,#FFF6DD,#FFFBEF);border-color:#FBE3A6"><b>공장 정리·이전하세요?</b><span>설비 목록과 사진을 올리면 매입 업체들이 매입 제안가를 보내요. 여러 곳을 비교하고 마음에 드는 곳과만 채팅해요. 무료예요.</span>' +
+        ? '<div class="rq-hero" style="background:linear-gradient(135deg,#FFF6DD,#FFFBEF);border-color:#FBE3A6"><b>공장 정리·이전하세요?</b><span>설비 목록과 사진을 올리면 매입 업체들이 매입 제안가를 보내요. 여러 곳을 비교하고 마음에 드는 곳에만 연락해요. 무료예요.</span>' +
           '<a class="btn" href="/rfq/new?kind=sell">설비 처분 올리기</a></div>'
         : '<div class="rq-hero"><b>찾는 물건이 없나요?</b><span>구하는 물건을 올리면 같은 분류·근처 업체에 알려서 견적을 받아 드려요. 무료예요.</span>' +
           '<a class="btn" href="/rfq/new">구해요 올리기</a></div>') +
@@ -114,7 +114,7 @@
         return '<a class="chip' + (c === cat ? ' on' : '') + '" href="' + qs(kind, c) + '">' + (c || '전체') + '</a>';
       }).join('') + '</div>' +
       '<div id="rqList"><div class="skeleton" style="height:70px;margin-top:12px"></div><div class="skeleton" style="height:70px;margin-top:12px"></div></div>' +
-      '<p style="margin-top:20px;font-size:13px;color:var(--hint);line-height:1.6">업체는 ' + (sell ? '매입 제안을 보낼 수 있어요' + (PS.noPay ? '' : ' (프로 플랜 30일 3건, 비즈 10건, 그 밖에는 매입 제안권)') : '견적을 보낼 수 있어요' + (PS.noPay ? '' : ' (무료 30일 3건, 프로 30건, 비즈 무제한)')) + '. 올린 분의 연락처는 공개되지 않고, 마음에 드는 ' + (sell ? '제안' : '견적') + '이 있으면 올린 분이 채팅을 시작해요. <a href="/pricing#' + (sell ? 'offer' : 'quote') + '" style="font-weight:700;text-decoration:underline">업체 요금 안내</a></p>' +
+      '<p style="margin-top:20px;font-size:13px;color:var(--hint);line-height:1.6">업체는 ' + (sell ? '매입 제안을 보낼 수 있어요' + (PS.noPay ? '' : ' (프로 플랜 30일 3건, 비즈 10건, 그 밖에는 매입 제안권)') : '견적을 보낼 수 있어요' + (PS.noPay ? '' : ' (무료 30일 3건, 프로 30건, 비즈 무제한)')) + '. 올린 분의 연락처는 공개되지 않고, 마음에 드는 ' + (sell ? '제안' : '견적') + '이 있으면 올린 분이 업체 화면을 보고 연락해요. <a href="/pricing#' + (sell ? 'offer' : 'quote') + '" style="font-weight:700;text-decoration:underline">업체 요금 안내</a></p>' +
       '<div style="height:24px"></div>';
     var q = sb.from('rfq_requests').select('id,kind,title,category,region,quantity,budget,reason,status,quote_count,expires_at,created_at')
       .eq('kind', kind).eq('status', 'open').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(50);
@@ -164,8 +164,8 @@
     var chipRow = function (id, list) { return '<div class="chips" id="' + id + '" style="flex-wrap:wrap;margin-top:8px">' + list.map(function (c) { return '<button type="button" class="chip" data-v="' + PS.esc(c) + '">' + PS.esc(c) + '</button>'; }).join('') + '</div>'; };
     main.innerHTML =
       '<p style="margin-top:16px;color:var(--sub);line-height:1.6">' + (sell
-        ? '설비 목록을 자세히 쓰고 사진을 여러 장 올릴수록 정확한 매입 제안이 와요. 연락처는 쓰지 마세요. 제안이 오면 마음에 드는 곳과 채팅으로 이어 가요.'
-        : '구하는 물건을 자세히 쓸수록 정확한 견적이 와요. 연락처는 쓰지 마세요. 견적이 오면 채팅으로 이어 갈 수 있어요.') + '</p>' +
+        ? '설비 목록을 자세히 쓰고 사진을 여러 장 올릴수록 정확한 매입 제안이 와요. 연락처는 쓰지 마세요. 제안이 오면 마음에 드는 업체 화면에서 연락해요.'
+        : '구하는 물건을 자세히 쓸수록 정확한 견적이 와요. 연락처는 쓰지 마세요. 견적이 오면 마음에 드는 업체 화면에서 연락할 수 있어요.') + '</p>' +
       '<label class="f-l">' + (sell ? '제목' : '무엇을 구하나요?') + '<input class="input" id="fTitle" maxlength="60" placeholder="' + (sell ? '예) 공장 이전으로 CNC·콤프레샤 등 설비 일괄 처분' : '예) 10마력 스크류 콤프레샤') + '" value="' + PS.esc(PS.param('q') || '') + '"></label>' +
       (sell ? '<div class="f-l">처분 사유</div>' + chipRow('fReason', REASONS) : '') +
       '<div class="f-l">' + (sell ? '주요 분류' : '분류') + '</div>' + chipRow('fCat', CATS) +
@@ -215,7 +215,7 @@
       if (sell && !reason) return err('처분 사유를 골라 주세요');
       if (!cat) return err('분류를 골라 주세요');
       if (sell && detail.length < 5) return err('설비 목록을 써 주세요');
-      if (/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/.test(title + ' ' + detail)) return err('전화번호는 빼 주세요. 제안이 오면 채팅으로 이어 갈 수 있어요');
+      if (/01[016789][-\s.]?\d{3,4}[-\s.]?\d{4}/.test(title + ' ' + detail)) return err('전화번호는 빼 주세요. 제안이 오면 업체 화면에서 연락할 수 있어요');
       var btn = this; btn.disabled = true; btn.textContent = '올리는 중…';
       var urls = [];
       for (var i = 0; i < photos.length; i++) {
@@ -254,10 +254,10 @@
     // 구해요 / 설비 처분 문구
     var W = S
       ? { name: '설비 처분', quote: '매입 제안', quotes: '받은 매입 제안', send: '매입 제안 보내기', price: '매입 제안가', qty: '설비 수', budget: '희망 금액', who: '올린 분이',
-          done: '다 정리했어요 (마감)', guestH: '매입 업체인가요?', guestP: '로그인하고 매입 제안을 보내면 올린 분과 바로 채팅으로 이어져요.', mine: '나도 설비 처분 올리기', mineHref: '/rfq/new?kind=sell',
+          done: '다 정리했어요 (마감)', guestH: '매입 업체인가요?', guestP: '로그인하고 매입 제안을 보내면 올린 분이 업체 화면을 보고 연락해요.', mine: '나도 설비 처분 올리기', mineHref: '/rfq/new?kind=sell',
           msgPh: '예) 일괄 매입 가능합니다. 철거·운반 포함, 현장 확인 후 확정해요.', leadL: '반출 가능 시기', leadPh: '예) 연락 후 일주일 안 철거', share: '이 처분 요청을 아는 매입 업체에 알려 주기' }
       : { name: '구해요', quote: '견적', quotes: '받은 견적', send: '견적 보내기', price: '가격', qty: '수량', budget: '예산', who: '구매자가',
-          done: '다 구했어요 (요청 마감)', guestH: '이 물건을 갖고 있는 업체인가요?', guestP: '로그인하고 견적을 보내면 구매자와 바로 채팅으로 이어져요.', mine: '나도 구해요 올리기', mineHref: '/rfq/new',
+          done: '다 구했어요 (요청 마감)', guestH: '이 물건을 갖고 있는 업체인가요?', guestP: '로그인하고 견적을 보내면 구매자가 업체 화면을 보고 연락해요.', mine: '나도 구해요 올리기', mineHref: '/rfq/new',
           msgPh: '예) 같은 사양 중고 재고 있어요. 상태 좋고, 설치까지 해 드려요.', leadL: '납기', leadPh: '예) 3일 안에 배송 가능', share: '아는 업체에 이 요청 알려 주기' };
     $('back').href = S ? '/rfq?k=sell' : '/rfq';
     $('barTitle').textContent = W.name;
@@ -280,13 +280,13 @@
         return '<div class="quote"><div class="hd">' + (q.business_id ? '<a href="' + PS.bizUrl(q.business_id) + '">' + PS.esc(q.business_name || '업체') + '</a>' : '<b>' + PS.esc(q.business_name || '업체') + '</b>') +
           (q.premium ? '<span class="prem-b">프리미엄</span>' : '') + '<span class="pr">' + (q.price == null ? '가격 협의' : PS.esc(PS.won(q.price))) + '</span></div>' +
           '<div class="msg">' + PS.esc(q.message) + '</div><div class="lt">' + PS.esc([q.lead_time ? W.leadL + ' ' + q.lead_time : '', PS.ago(q.created_at)].filter(Boolean).join(' · ')) + '</div>' +
-          '<button class="btn" data-chat="' + i + '">채팅으로 이어 가기</button></div>';
+          (q.business_id ? '<a class="btn" data-biz="' + i + '" href="' + PS.bizUrl(q.business_id) + '">업체 보고 연락하기</a>' : '') + '</div>';
       }).join('') + '</div>' : '<p style="margin-top:8px;color:var(--sub)">아직 ' + W.quote + '이 없어요. 업체가 보내면 알림으로 알려 드려요.</p>';
       if (r.status === 'open') html += '<button class="btn white small" id="closeBtn" style="margin-top:20px">' + W.done + '</button>';
     } else if (v.role === 'quoted') {
       var m = v.my_quote;
       html += '<div class="box"><h3>보낸 ' + W.quote + '</h3><p>' + (m.price == null ? '가격 협의' : PS.esc(PS.won(m.price))) + (m.lead_time ? ' · ' + W.leadL + ' ' + PS.esc(m.lead_time) : '') + '</p>' +
-        '<p style="color:var(--text);white-space:pre-wrap">' + PS.esc(m.message) + '</p><p>' + W.who + ' 채팅을 시작하면 채팅 알림으로 알려 드려요.</p></div>';
+        '<p style="color:var(--text);white-space:pre-wrap">' + PS.esc(m.message) + '</p><p>' + W.who + ' 마음에 들면 업체 화면의 전화번호로 연락해요. 업체 소개에 전화번호를 올려 두세요.</p></div>';
     } else if (v.role === 'seller' && r.status === 'open') {
       var qt = v.quota, TN = { free: '무료', pro: '프로', biz: '비즈' }, ticket = S ? '매입 제안권' : '견적권';
       var planHref = '/biz-premium?id=' + encodeURIComponent(qt.business_id);
@@ -302,7 +302,7 @@
       } else {
         html += '<div class="box"><h3>' + PS.esc(qt.business_name) + '(으)로 ' + W.send + '</h3>' +
           '<p>' + (qt.left < 0 ? TN[qt.tier] + ' 플랜: 무제한' : qt.left > 0 ? TN[qt.tier] + ' 플랜 ' + qt.left + '건 남음 (30일 기준)' : ticket + ' 1장을 써요 (' + qt.credits + '장 남음)') +
-            ' · ' + W.who + ' 마음에 들면 채팅을 시작해요</p>' +
+            ' · ' + W.who + ' 마음에 들면 업체 화면을 보고 연락해요</p>' +
           '<label class="f-l">' + W.price + ' <small>(선택, 원) 비우면 가격 협의</small><input class="input" id="qPrice" inputmode="numeric" maxlength="12" placeholder="' + (S ? '예) 25000000' : '예) 1400000') + '"></label>' +
           '<label class="f-l">' + W.leadL + ' <small>(선택)</small><input class="input" id="qLead" maxlength="30" placeholder="' + W.leadPh + '"></label>' +
           '<label class="f-l">' + W.quote + ' 내용<textarea class="input" id="qMsg" maxlength="500" placeholder="' + W.msgPh + '"></textarea></label>' +
@@ -319,19 +319,8 @@
     PS.bindShare($('shareRq'), r.title + ' ' + W.name + ' - 판다산다', S ? r.title + ' — 매입 제안을 받고 있어요' : r.title + ' 구하는 분이 있어요. 견적을 보내 보세요', '/rfq/' + r.id);
     if (v.role === 'seller' && $('upsellBtn')) PS.track('rfq_quota_full', { rfq_id: r.id });
 
-    document.querySelectorAll('[data-chat]').forEach(function (b) {
-      b.onclick = async function () {
-        var q = v.quotes[Number(b.dataset.chat)];
-        b.disabled = true;
-        var c = await sb.rpc('start_direct_chat', { p_other: q.seller_id });
-        var cid = c.data && c.data.id;
-        if (!cid) { b.disabled = false; PS.toast(c.data && c.data.error === 'blocked' ? '차단한 사이에서는 채팅할 수 없어요' : '채팅을 열지 못했어요'); return; }
-        await PS.track('rfq_chat', { rfq_id: r.id, kind: r.kind });
-        // 무엇에 대한 대화인지 첫 메시지로 남김 (처음 여는 채팅방일 때만)
-        var had = await sb.from('messages').select('id').eq('chat_id', cid).limit(1);
-        if (!had.error && !(had.data || []).length) await sb.from('messages').insert({ chat_id: cid, sender_id: PS.user.id, message: '[' + W.name + '] ' + r.title + ' ' + W.quote + ' 보고 연락드려요.' });
-        location.href = '/chat/' + cid;
-      };
+    document.querySelectorAll('[data-biz]').forEach(function (b) {
+      b.addEventListener('click', function () { PS.track('rfq_contact', { rfq_id: r.id, kind: r.kind }); });
     });
     if ($('closeBtn')) $('closeBtn').onclick = async function () {
       if (!confirm('요청을 마감할까요? 더 이상 견적을 받지 않아요.')) return;

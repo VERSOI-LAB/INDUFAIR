@@ -47,7 +47,7 @@
 <script src="/js/app.js"></script>
 <script>
 (function () {
-  if (PS.safePayOffPage()) return; // 안전결제 꺼짐: 채팅 직거래 안내만
+  if (PS.safePayOffPage()) return; // 안전결제 꺼짐: 안내만
   PS.renderTabbar('my');
   var $ = function (id) { return document.getElementById(id); };
   var main = $('main');
@@ -70,7 +70,7 @@
     var head =
       '<h2 style="font-size:23px;font-weight:800;margin-top:20px">카드결제로 팔고, 대금은 정산받기</h2>' +
       '<p style="color:var(--sub);margin-top:6px;line-height:1.6">구매자가 판다산다에서 바로 결제하고, 물건을 받으면 판매 대금이 정산 계좌로 들어와요. ' +
-      '결제대행사 정책에 따라 <b>사업자등록을 한 판매자(개인사업자·법인)</b>만 쓸 수 있어요. 사업자가 아니면 지금처럼 채팅으로 직접 거래하면 돼요.</p>';
+      '결제대행사 정책에 따라 <b>사업자등록을 한 판매자(개인사업자·법인)</b>만 쓸 수 있어요. 사업자가 아니면 물건을 올릴 수는 있지만 결제는 받을 수 없어요.</p>';
 
     var steps = '<div class="steps">' +
       step(bizOk, 1, '사업자 인증', v ? PS.esc(v.company_name) + ' · ' + (bizOk ? '국세청 확인 완료' : '국세청 확인 중이거나 휴·폐업 상태') : '사업자등록증으로 인증해요',

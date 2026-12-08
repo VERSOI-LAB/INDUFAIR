@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>상품 문의 - 판다산다</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="stylesheet" href="/app.css">
+<style>
+  .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-bottom:1px solid var(--line);margin:8px 0 0;}
+  .tabs button{height:52px;font-size:17px;font-weight:700;color:var(--hint);border-bottom:3px solid transparent;}
+  .tabs button.on{color:var(--text);border-bottom-color:var(--text);}
+  .tabs button em{font-style:normal;font-weight:600;margin-left:4px;}
+  .tabs button em.new{color:var(--danger);}
+  .hint{font-size:14px;color:var(--sub);padding:14px 0 0;line-height:1.5;}
+  .qna-item{display:flex;gap:12px;padding:16px 0;border-bottom:1px solid var(--line);color:inherit;}
+  .qna-item .th{width:64px;height:64px;border-radius:12px;flex-shrink:0;background:var(--bg);overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  .qna-item .th img{width:100%;height:100%;object-fit:cover;}
+  .qna-item .bd{flex:1;min-width:0;}
+  .qna-item .pt{font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .qna-item .qq{font-size:16px;line-height:1.5;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;}
+  .qna-item .aa{font-size:15px;line-height:1.5;margin-top:6px;padding:8px 10px;border-radius:10px;background:var(--bg);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;}
+  .qna-item .mt{font-size:13px;color:var(--hint);margin-top:6px;}
+  .st{display:inline-block;font-size:12px;font-weight:800;border-radius:6px;padding:1px 6px;margin-right:6px;}
+  .st.wait{background:#FFF1F0;color:var(--danger);}
+  .st.done{background:var(--bg);color:var(--sub);}
+  .st.new{background:var(--primary-light);color:var(--primary);}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <h1>상품 문의</h1>
+  </header>
+  <main class="page">
+    <div id="push"></div>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <p class="hint" id="hint"></p>
+    <div id="list"><div class="skeleton" style="height:96px;margin:16px 0"></div></div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/js/supabase-client.js"></script>
+<script src="/js/app.js"></script>
+<script>
+(function () {
+  // 상품 문의함: 내 물건에 온 문의(답하기) / 내가 한 문의(답변 확인). 물건마다 남는 게시판형 Q&A
+  PS.renderTabbar('qna');
+  var $ = function (id) { return document.getElementById(id); };
+  var box = { received: [], sent: [] };
+  var tab = PS.param('box') === 'sent' ? 'sent' : 'received';
+  var TABS = { received: '받은 문의', sent: '내가 한 문의' };
+
+  PS.ready.then(function (user) {
+    if (!user) {
+      document.querySelector('main').innerHTML = '<div class="empty">' + PS.sticker('hello', 140) + '<b>로그인하면 상품 문의를 볼 수 있어요</b>내 물건에 온 문의에 답하고, 내가 한 문의의 답변을 확인해요' +
+        '<div style="margin-top:20px"><a class="btn" href="/login?next=/qna">로그인 / 가입하기</a></div></div>';
+      return;
+    }
+    var push = PS.push.promptHtml();
+    if (push) { $('push').innerHTML = push; PS.push.bindPrompt($('push'), function () { $('push').innerHTML = PS.push.promptHtml(); }); }
+    load();
+  });
+
+  async function load() {
+    var r = await Promise.all([sb.rpc('my_product_questions', { p_box: 'received' }), sb.rpc('my_product_questions', { p_box: 'sent' })]);
+    box.received = r[0].data || [];
+    box.sent = r[1].data || [];
+    // 처음 열 때: 답할 문의가 없고 새 답변이 있으면 '내가 한 문의'부터
+    if (!PS.param('box') && !waiting() && newAnswers()) tab = 'sent';
+    render();
+  }
+  function waiting() { return box.received.filter(function (q) { return !q.answer; }).length; }
+  function newAnswers() { return box.sent.filter(function (q) { return q.answer && !q.answer_seen_at; }).length; }
+
+  async function render() {
+    $('tabs').innerHTML = Object.keys(TABS).map(function (t) {
+      var n = t === 'received' ? waiting() : newAnswers();
+      return '<button role="tab" aria-selected="' + (t === tab) + '" class="' + (t === tab ? 'on' : '') + '" data-t="' + t + '">' + TABS[t] +
+        '<em' + (n ? ' class="new"' : '') + '>' + (n ? n : box[t].length) + '</em></button>';
+    }).join('');
+    $('tabs').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; tab = b.dataset.t; history.replaceState(null, '', '/qna?box=' + tab); render(); };
+    $('hint').textContent = tab === 'received'
+      ? '내 물건에 온 문의예요. 눌러서 물건 화면에서 답해 주세요. 답변은 물건 화면에 모두에게 보여요 (비밀 문의는 문의한 분만).'
+      : '내가 물건에 남긴 문의예요. 판매자가 답하면 알림으로 알려 드려요.';
+    var rows = box[tab];
+    $('list').innerHTML = rows.length ? rows.map(function (q) {
+      var st = tab === 'received'
+        ? (q.answer ? '<span class="st done">답변 완료</span>' : '<span class="st wait">답변 대기</span>')
+        : (q.answer ? (q.answer_seen_at ? '<span class="st done">답변 완료</span>' : '<span class="st new">새 답변</span>') : '<span class="st done">답변 대기</span>');
+      return '<a class="qna-item" href="/product/' + encodeURIComponent(q.product_id) + '#qna">' +
+        '<div class="th">' + (q.product_image ? '<img src="' + PS.esc(q.product_image) + '" alt="" loading="lazy">' : PS.icon3d('sell', 40)) + '</div>' +
+        '<div class="bd"><div class="pt">' + PS.esc(q.product_title || '물건') + (q.product_status === 'deleted' ? ' (삭제됨)' : q.product_status === 'sold' ? ' (판매완료)' : '') + '</div>' +
+          '<div class="qq">' + st + (q.is_secret ? '🔒 ' : '') + PS.esc(q.question) + '</div>' +
+          (q.answer ? '<div class="aa"><b style="color:var(--primary)">A</b> ' + PS.esc(q.answer) + '</div>' : '') +
+          '<div class="mt">' + PS.esc((tab === 'received' ? (q.other_name || '구매자') : (q.other_name || '판매자') + '님 물건')) + ' · ' + PS.ago(q.created_at) + '</div></div></a>';
+    }).join('') : '<div class="empty">' + PS.icon3d('request', 96) + (tab === 'received'
+        ? '<b>아직 받은 문의가 없어요</b>구매자가 내 물건에 문의를 남기면 여기에 모여요<div style="margin-top:20px"><a class="btn" href="/sell">물건 팔기</a></div></div>'
+        : '<b>아직 남긴 문의가 없어요</b>궁금한 물건에서 상품 문의를 눌러 보세요<div style="margin-top:20px"><a class="btn" href="/buy">물건 보러 가기</a></div></div>');
+    // 내가 한 문의 탭을 보면 새 답변은 본 것으로
+    if (tab === 'sent' && newAnswers()) {
+      await sb.rpc('mark_answers_seen');
+      box.sent.forEach(function (q) { if (q.answer && !q.answer_seen_at) q.answer_seen_at = new Date().toISOString(); });
+      if (PS.refreshQnaDot) PS.refreshQnaDot();
+    }
+  }
+})();
+</script>
+</body>
+</html>

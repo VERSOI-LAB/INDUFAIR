@@ -115,9 +115,8 @@
         '<button type="button" class="btn white small" id="addSpec" style="margin-top:8px">' + PS.icon('plus', 18) + ' 규격 추가</button>' +
         '<p class="hint">규격을 2개 이상 쓰면 사는 사람이 골라서 구매해요. 규격별 가격을 비워 두면 아래 기본 가격으로 팔아요.</p></div>' +
       '<div class="field"><span>' + (form.specs.length > 1 ? '기본 가격' : '가격') + '</span>' +
-        '<div class="price-row"><input class="input" id="fPrice" inputmode="numeric" placeholder="숫자만 써 주세요" value="' + (form.price ? form.price.toLocaleString('ko-KR') : '') + '"' + (form.price ? '' : ' disabled') + '><span>원</span></div>' +
-        '<p class="hint" id="priceHint"></p>' +
-        '<label class="chk"><input type="checkbox" id="fNego"' + (form.price ? '' : ' checked') + '> 가격 협의 (가격을 정하지 않고 문의 받기)</label></div>' +
+        '<div class="price-row"><input class="input" id="fPrice" inputmode="numeric" placeholder="숫자만 써 주세요" value="' + (form.price ? form.price.toLocaleString('ko-KR') : '') + '"><span>원</span></div>' +
+        '<p class="hint" id="priceHint"></p></div>' +
       '<div class="field"><span>배송비</span><div class="chip-grid">' +
         '<button type="button" class="chip ship-opt' + (form.shipSep ? '' : ' on') + '" data-sep="0">배송비 포함</button>' +
         '<button type="button" class="chip ship-opt' + (form.shipSep ? ' on' : '') + '" data-sep="1">배송비 별도</button></div>' +
@@ -142,12 +141,6 @@
       var n = Number(e.target.value.replace(/[^0-9]/g, '').slice(0, 11)) || 0;
       e.target.value = n ? n.toLocaleString('ko-KR') : '';
       form.price = n; priceHint();
-    });
-    $('fNego').addEventListener('change', function (e) {
-      $('fPrice').disabled = e.target.checked;
-      if (e.target.checked) { form.price = 0; $('fPrice').value = ''; }
-      else $('fPrice').focus();
-      priceHint();
     });
     $('main').querySelectorAll('.ship-opt').forEach(function (b) {
       b.addEventListener('click', function () { syncText(); form.shipSep = b.dataset.sep === '1'; render(); if (form.shipSep && $('fShip')) $('fShip').focus(); });
@@ -182,7 +175,8 @@
 
   function priceHint() {
     var el = $('priceHint');
-    if (el) el.textContent = $('fNego') && $('fNego').checked ? '화면에 "가격 협의"로 보이고, 채팅으로 가격 문의를 받아요' : form.price ? '화면에는 ' + PS.won(form.price) + '으로 보여요' : '';
+    // 정찰제: 가격을 꼭 정함 (구매자는 이 가격으로 결제하기)
+    if (el) el.textContent = form.price ? '화면에는 ' + PS.won(form.price) + '으로 보이고, 이 가격으로 결제돼요' : '판매 가격을 써 주세요. 구매자는 이 가격으로 결제해요';
   }
 
   function syncText() {
@@ -275,10 +269,10 @@
     var options = specs.length > 1 ? specs.map(function (sp) { return sp.price ? { name: sp.name, price: sp.price } : { name: sp.name }; }) : [];
     if (!name) return PS.toast('품명을 써 주세요');
     if (!photos.length) return PS.toast('사진을 1장 이상 넣어 주세요');
-    var nego = $('fNego').checked;
+    var nego = false; // 가격 협의는 없앰 (정찰제)
     var allPriced = options.length && options.every(function (o) { return o.price > 0; });
     if (!nego && !form.price && allPriced) form.price = Math.min.apply(null, options.map(function (o) { return o.price; })); // 목록에는 가장 싼 값
-    if (!nego && !form.price) return PS.toast('가격을 쓰거나 "가격 협의"를 눌러 주세요');
+    if (!form.price) return PS.toast('가격을 써 주세요');
     if (form.shipSep && !form.ship) return PS.toast('배송비를 써 주세요 (없으면 "배송비 포함")');
     if (form.shipSep && !form.hasShip) PS.toast('배송비 별도는 SQL을 실행한 뒤부터 적용돼요');
     if (options.length && !form.hasOptions) PS.toast('규격 고르기는 SQL을 실행한 뒤부터 적용돼요');

@@ -12,7 +12,7 @@
 // 비밀값: ANTHROPIC_API_KEY (글)
 //         이미지 (있는 것 하나): CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (무료 — Workers AI FLUX.1 schnell, 하루 무료 한도 안에서)
 //         또는 OPENAI_API_KEY (유료, 기본 gpt-image-1 — OPENAI_IMAGE_MODEL 로 바꿀 수 있음) 또는 GEMINI_API_KEY (GEMINI_IMAGE_MODEL, 기본 gemini-2.5-flash-image)
-//         VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (준비되면 운영자에게 푸시, 채팅 알림과 같음)
+//         VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (준비되면 운영자에게 푸시, 상품 문의 알림과 같음)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";

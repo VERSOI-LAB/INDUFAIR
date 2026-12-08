@@ -1,7 +1,7 @@
 // 회원 탈퇴: 올린 물건·업체 소개를 내리고, 내 정보를 지운 뒤 계정을 닫는다.
 //   - 본문 { password } 로 비밀번호를 한 번 더 확인 (틀리면 wrong_password)
 //   - 결제 후 수령 완료·정산이 끝나지 않은 거래가 있으면 탈퇴할 수 없음 (orders_in_progress)
-//   - 거래·채팅 기록은 법정 보관 기간 때문에 남기고, 프로필만 '탈퇴한 회원'으로 바꿈
+//   - 거래 기록(옛 채팅 기록 포함)은 보관 기간 동안 남기고, 프로필만 '탈퇴한 회원'으로 바꿈
 //   - 계정은 soft delete: 다시 로그인할 수 없고, 같은 이메일로 새로 가입할 수 있음
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";

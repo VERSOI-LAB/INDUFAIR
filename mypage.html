@@ -53,7 +53,7 @@
 
   PS.ready.then(function (user) {
     if (!user) {
-      main.innerHTML = '<div class="guest">' + PS.sticker('hello', 160) + '<h1>판다산다에 오신 걸 환영해요</h1><p>로그인하면 내 물건과 채팅을 볼 수 있어요</p><a class="btn" href="/login?next=/mypage">로그인 / 가입하기</a></div>';
+      main.innerHTML = '<div class="guest">' + PS.sticker('hello', 160) + '<h1>판다산다에 오신 걸 환영해요</h1><p>로그인하면 내 물건과 상품 문의를 볼 수 있어요</p><a class="btn" href="/login?next=/mypage">로그인 / 가입하기</a></div>';
       return;
     }
     var pr = PS.profile || {};
@@ -181,9 +181,9 @@
     var n = await sb.rpc('story_admin_open_count');
     var cnt = n.error ? 0 : (n.data || 0);
     main.insertAdjacentHTML('beforeend', '<section class="mcard"><h3>운영</h3>' +
-      row('/community/admin', 'chat', '이야기 신고 검토', cnt ? '<span class="badge-n">' + (cnt > 99 ? '99+' : cnt) + '</span>' : '') +
-      row('/admin/billing', 'chat', '결제 관리 (입금·세금계산서·광고)', '') +
-      row('/admin/blog', 'chat', '네이버 블로그 글 (자동 준비)', '') + '</section>');
+      row('/community/admin', 'qna', '이야기 신고 검토', cnt ? '<span class="badge-n">' + (cnt > 99 ? '99+' : cnt) + '</span>' : '') +
+      row('/admin/billing', 'receipt', '결제 관리 (입금·세금계산서·광고)', '') +
+      row('/admin/blog', 'image', '네이버 블로그 글 (자동 준비)', '') + '</section>');
   }
 
   // 키워드 알림: 마지막으로 본 뒤 새로 올라온, 키워드가 들어간 물건 수

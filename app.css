@@ -124,7 +124,7 @@ p{margin:0;}
 .list{display:flex;flex-direction:column;}
 .row{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);min-width:0;}
 .row:last-child{border-bottom:none;}
-/* 목록 줄 아래 버튼 (판매관리·찜·구매내역): 정보 아래 별도 줄에 둬서 가격·채팅 수를 가리지 않게 (글자를 키워도 안 겹침) */
+/* 목록 줄 아래 버튼 (판매관리·찜·구매내역): 정보 아래 별도 줄에 둬서 가격·문의 수를 가리지 않게 (글자를 키워도 안 겹침) */
 .row-wrap{position:relative;border-bottom:1px solid var(--line);}
 .row-wrap:last-child{border-bottom:none;}
 .row-wrap .row{border-bottom:none;padding-bottom:10px;}
@@ -284,7 +284,7 @@ p{margin:0;}
 .quick a + a{border-left:1px solid var(--line);}
 .page-title{display:flex;align-items:center;justify-content:space-between;padding:20px 4px 16px;}
 .page-title h1{font-size:26px;font-weight:800;}
-/* PANDA·CHAT 처럼 상단 바 안의 메뉴 첫 화면 제목: STORY·MY PAGE 와 같은 크기·같은 왼쪽 위치
+/* PANDA·문의 처럼 상단 바 안의 메뉴 첫 화면 제목: STORY·MY PAGE 와 같은 크기·같은 왼쪽 위치
    (.page-title 글자 시작 = .page 좌우 여백 + 4px, 상단 바 글자 시작 = 16px → 차이만큼 밀기) */
 .topbar h1.page-h{font-size:26px;font-weight:800;margin-left:4px;}
 
@@ -333,7 +333,7 @@ p{margin:0;}
   .btn:hover:not(:disabled){background:var(--primary-press);}
   .btn.white:hover:not(:disabled),.btn.gray:hover:not(:disabled){background:var(--bg);}
   .row:hover .t,.card:hover .t{text-decoration:underline;}
-  .mrow:hover,.chat-item:hover{background:var(--bg);}
+  .mrow:hover,.qna-item:hover{background:var(--bg);}
   .chip:hover{border-color:#CCC;}
 
   /* 아래에서 올라오는 시트 → 가운데 창 */
@@ -400,18 +400,7 @@ p{margin:0;}
 .acct-warn{display:block;margin-top:4px;font-size:12px;font-weight:700;color:var(--danger);}
 .acct-warn a{text-decoration:underline;}
 
-/* 새 채팅 알림 띠 (화면 위) */
-.msg-banner{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top));z-index:120;width:calc(100% - 24px);max-width:420px;
-  display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:var(--surface);color:var(--text);
-  box-shadow:0 8px 28px rgba(0,0,0,.18);transform:translate(-50%,-140%);transition:transform .25s ease;}
-.msg-banner.show{transform:translate(-50%,0);}
-.msg-banner .mb-ico{flex-shrink:0;display:flex;}
-.msg-banner .mb-tx{min-width:0;display:flex;flex-direction:column;}
-.msg-banner b{font-size:15px;}
-.msg-banner .mb-tx span{font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-@media (min-width:1024px){.msg-banner{top:calc(var(--head-h) + 12px);left:auto;right:24px;transform:translateX(140%);}.msg-banner.show{transform:none;}}
-
-/* 채팅 알림 켜기 안내 */
+/* 알림 켜기 안내 */
 .push-prompt{display:flex;align-items:center;gap:10px;margin:12px 16px 4px;padding:12px 14px;border-radius:14px;background:var(--primary-light);}
 .push-prompt > div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
 .push-prompt b{font-size:15px;}

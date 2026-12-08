@@ -105,8 +105,8 @@
         '<div><b>' + likes + '</b><span>받은 찜</span></div>' +
       '</div>' +
       (mine ? '<a class="btn white small" href="/mypage" style="margin-top:12px">내 정보 바꾸기</a>'
-        : blocked ? '<div class="trust-warn" style="margin-top:12px"><b>차단한 사용자예요</b>아래 \'차단 풀기\'를 누르면 다시 채팅할 수 있어요.</div>'
-        : '<button type="button" class="btn small" id="chatBtn" style="margin-top:12px">' + PS.icon('chat', 20) + ' 채팅하기</button>') +
+        : blocked ? '<div class="trust-warn" style="margin-top:12px"><b>차단한 사용자예요</b>이 사용자의 이야기 글이 보이지 않고, 서로 상품 문의를 남길 수 없어요.</div>'
+        : '') +
       '<div class="tabs" id="tabs" role="tablist"></div>' +
       '<div id="list"></div>' +
       (mine ? '' : '<div style="display:flex;justify-content:center;gap:18px"><button type="button" class="report-link" id="blockBtn">' + (blocked ? '차단 풀기' : '이 사용자 차단하기') + '</button>' +
@@ -114,8 +114,6 @@
     if (!mine) {
       document.getElementById('reportBtn').addEventListener('click', function () { PS.openReport(id, { name: name }); });
       document.getElementById('blockBtn').addEventListener('click', function () { PS.toggleBlock(id, name, function () { location.reload(); }); });
-      var cb = document.getElementById('chatBtn');
-      if (cb) cb.addEventListener('click', function () { cb.disabled = true; PS.startDirectChat(id).then(function () { cb.disabled = false; }); });
     }
     renderList();
   }
@@ -156,7 +154,7 @@
           '<div><span class="rt' + (v.rating === 'bad' ? ' bad' : '') + '">' + PS.RATINGS[v.rating] + '</span> <span class="meta">· ' + PS.esc(v.reviewer_name || '이웃') + ' (' + (v.reviewer_role === 'buyer' ? '구매자' : '판매자') + ') · ' + PS.ago(v.created_at) + '</span></div>' +
           (v.product_title ? '<div class="meta">' + PS.esc(v.product_title) + '</div>' : '') +
           (v.comment ? '<p>' + PS.esc(v.comment) + '</p>' : '') + '</div></div>';
-      }).join('') : '<div class="empty" style="padding:40px 0">' + PS.icon3d('chat', 80) + '아직 받은 후기가 없어요</div>');
+      }).join('') : '<div class="empty" style="padding:40px 0">' + PS.icon3d('handshake', 80) + '아직 받은 후기가 없어요</div>');
   }
 
   load();

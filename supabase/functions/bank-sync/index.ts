@@ -12,7 +12,7 @@
 //   POPBILL_BANK_CODE, POPBILL_BANK_ACCOUNT  입금 받는 계좌: 기관코드 4자리(예: 0003 기업은행, 0004 국민, 0088 신한, 0020 우리, 0081 하나, 0011 농협), 계좌번호 숫자만
 //                                          (팝빌 계좌조회에 이 계좌를 먼저 등록하고 정액제 신청)
 //   COMPANY_NAME, COMPANY_CEO, COMPANY_ADDR, COMPANY_BIZ_TYPE, COMPANY_BIZ_CLASS, COMPANY_EMAIL  세금계산서 공급자(우리) 정보
-//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (선택) 입금 확인 웹 푸시 (채팅 알림과 같은 값)
+//   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (선택) 입금 확인 웹 푸시 (상품 문의 알림과 같은 값)
 // 배포: supabase functions deploy bank-sync --no-verify-jwt
 // 규칙: supabase/migrations/20261127_billing.sql 맨 위 설명
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
