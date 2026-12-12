@@ -376,7 +376,7 @@
       // 결제가 끝나면 장바구니에서 뺄 물건
       try { sessionStorage.setItem('ps_paid_cart', JSON.stringify(sellerId ? lines.map(function (l) { return l.p.id + '|' + l.opt; }) : [])); } catch (e) {}
       // 인증이 끝나면 나이스페이먼츠가 returnUrl 로 form POST → 서버에서 금액·서명 확인 후 승인 → /pay-success
-      window.AUTHNICE.requestPay({
+      var req = {
         clientId: PS.NICEPAY_CLIENT_ID,
         method: payMethod === 'TRANSFER' ? 'bank' : vbank ? 'vbank' : 'cardAndEasyPay',
         orderId: o.order_no,
@@ -386,14 +386,18 @@
         buyerTel: a.phone.replace(/\D/g, ''),
         mallReserved: back,
         returnUrl: PS.FUNCTIONS_URL + '/nicepay-return',
-        vbankHolder: vbank ? '판다산다' : undefined,      // 입금할 계좌에 보이는 이름
-        vbankValidHours: vbank ? VBANK_HOURS : undefined, // 입금 기한 (시간)
         fnError: function (result) {
           btn.disabled = false;
           var m = String((result && result.errorMsg) || '');
           PS.toast(/취소/.test(m) ? '결제를 취소했어요' : (m || '결제를 시작하지 못했어요. 다시 해 주세요'));
         }
-      });
+      };
+      // 가상계좌 값은 가상계좌일 때만 넣음 (값이 undefined 여도 키가 있으면 결제창이 'undefined' 로 보내 P010 오류)
+      if (vbank) {
+        req.vbankHolder = '판다산다';     // 입금할 계좌에 보이는 이름
+        req.vbankValidHours = VBANK_HOURS; // 입금 기한 (시간)
+      }
+      window.AUTHNICE.requestPay(req);
     } catch (e) {
       console.error(e);
       btn.disabled = false;
