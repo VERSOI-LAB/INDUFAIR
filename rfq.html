@@ -42,7 +42,12 @@
   .ph-prev{display:flex;gap:8px;overflow-x:auto;min-width:0;padding:6px 6px 0 0;}
   .ph-prev .pv{position:relative;flex-shrink:0;}
   .ph-prev .pv button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--text);color:#fff;font-size:11px;line-height:22px;}
-  /* 작성 */
+  /* 작성: 위 안내는 색 상자, 고른 칩은 하늘색(구해요)·연노랑(설비 처분) */
+  .f-intro{margin-top:16px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#EAF2FE,#F4F8FF);border:1.5px solid #D5E4FC;color:var(--sub);line-height:1.6;font-size:15px;}
+  .f-intro b{color:var(--text);}
+  .f-intro.sell{background:linear-gradient(135deg,#FFF6DD,#FFFBEF);border-color:#FBE3A6;}
+  .rq-form .chip.on{background:#E3EFFE;border-color:#8DB8F5;color:#1F4FB8;}
+  .rq-form.sell .chip.on{background:var(--primary-light);border-color:var(--primary);color:#7A5600;}
   .f-l{display:block;margin-top:20px;font-size:15px;font-weight:700;}
   .f-l small{font-weight:500;color:var(--hint);margin-left:4px;}
   .f-l .input,.f-l textarea{margin-top:8px;}
@@ -58,6 +63,7 @@
   .rq-facts span{display:block;font-size:12px;color:var(--hint);}
   .rq-facts b{display:block;margin-top:2px;font-size:15px;}
   .rq-detail{margin-top:16px;line-height:1.65;white-space:pre-wrap;}
+  .rq-detail.sell{margin-top:8px;padding:16px 18px;border-radius:16px;background:linear-gradient(135deg,#FFF6DD,#FFFBEF);border:1.5px solid #FBE3A6;}
   .box{margin-top:20px;padding:18px;border-radius:16px;border:1.5px solid var(--line);}
   .box h3{font-size:17px;font-weight:800;}
   .box p{margin-top:6px;color:var(--sub);font-size:14px;line-height:1.55;}
@@ -162,6 +168,7 @@
     var sell = PS.param('kind') === 'sell';
     var MAXP = sell ? 10 : 1;
     $('barTitle').textContent = sell ? '설비 처분 올리기' : '구해요 올리기';
+    main.className = 'page rq-form' + (sell ? ' sell' : '');
     $('back').href = sell ? '/rfq?k=sell' : '/rfq';
     var user = await PS.ready;
     if (!user) return PS.goLogin();
@@ -169,7 +176,7 @@
     var cat = '', reason = '';
     var chipRow = function (id, list) { return '<div class="chips" id="' + id + '" style="flex-wrap:wrap;margin-top:8px">' + list.map(function (c) { return '<button type="button" class="chip" data-v="' + PS.esc(c) + '">' + PS.esc(c) + '</button>'; }).join('') + '</div>'; };
     main.innerHTML =
-      '<p style="margin-top:16px;color:var(--sub);line-height:1.6">' + (sell
+      '<p class="f-intro' + (sell ? ' sell' : '') + '">' + (sell
         ? '설비 목록을 자세히 쓰고 사진을 여러 장 올릴수록 정확한 매입 제안이 와요. 연락처는 쓰지 마세요. 제안이 오면 마음에 드는 곳과 채팅으로 이어 가요.<br><b style="color:var(--text)">올리기·제안 받기는 무료예요.</b> 마음에 드는 업체와 안전결제로 거래하면, 넘겨준 뒤 거래 금액에서 중개 수수료 5%를 빼고 정산해 드려요.'
         : '구하는 물건을 자세히 쓸수록 정확한 견적이 와요. 연락처는 쓰지 마세요. 견적이 오면 채팅으로 이어 갈 수 있어요.') + '</p>' +
       '<label class="f-l">' + (sell ? '제목' : '무엇을 구하나요?') + '<input class="input" id="fTitle" maxlength="60" placeholder="' + (sell ? '예) 공장 이전으로 CNC·콤프레샤 등 설비 일괄 처분' : '예) 10마력 스크류 콤프레샤') + '" value="' + PS.esc(PS.param('q') || '') + '"></label>' +
@@ -244,6 +251,12 @@
     };
   }
 
+  // 금액 입력: 숫자만 받고 세 자리마다 쉼표 (착오 방지). 값은 숫자만 떼어 씀
+  function moneyInput(el) {
+    var fmt = function () { var d = el.value.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '').slice(0, 10); el.value = d ? Number(d).toLocaleString('ko-KR') : ''; };
+    el.addEventListener('input', fmt); fmt();
+  }
+
   // ---- 아래에서 올라오는 창 ----
   function openSheet(inner, opts) {
     var bg = document.createElement('div'); bg.className = 'sheet-bg';
@@ -300,6 +313,7 @@
         '<div><span>중개 수수료 5% (판매자 부담)</span><span>-' + fee.toLocaleString('ko-KR') + '원</span></div>' +
         '<div class="net"><span>정산받을 금액</span><span>' + (a - fee).toLocaleString('ko-KR') + '원</span></div>';
     };
+    moneyInput(s.el.querySelector('#dAmt'));
     s.el.querySelector('#dAmt').addEventListener('input', calc); calc();
     s.el.querySelector('#dSend').onclick = async function () {
       var a = amt(), note = s.el.querySelector('#dNote').value.trim(), btn = this;
@@ -360,7 +374,7 @@
       '<div class="rq-meta">' + PS.esc([S ? r.reason : '', r.category, r.region, PS.ago(r.created_at)].filter(Boolean).join(' · ')) + '</div>' +
       '<div class="rq-facts"><div><span>' + W.qty + '</span><b>' + PS.esc(r.quantity || '-') + '</b></div><div><span>' + W.budget + '</span><b>' + PS.esc(budget(r.budget)) + '</b></div><div><span>' + W.quotes + '</span><b>' + r.quote_count + '건</b></div></div>' +
       (S && r.timeline ? '<p class="rq-meta" style="margin-top:12px">희망 시기 · <b style="color:var(--text)">' + PS.esc(r.timeline) + '</b></p>' : '') +
-      (r.detail ? (S ? '<h3 style="margin-top:20px;font-size:16px;font-weight:800">설비 목록</h3>' : '') + '<div class="rq-detail"' + (S ? ' style="margin-top:8px"' : '') + '>' + PS.esc(r.detail) + '</div>' : '');
+      (r.detail ? (S ? '<h3 style="margin-top:20px;font-size:16px;font-weight:800">설비 목록</h3>' : '') + '<div class="rq-detail' + (S ? ' sell' : '') + '">' + PS.esc(r.detail) + '</div>' : '');
 
     if (v.role === 'buyer') {
       html += '<h3 style="margin-top:28px;font-size:18px;font-weight:800">' + W.quotes + ' ' + v.quotes.length + '건</h3>';
@@ -400,7 +414,7 @@
         html += '<div class="box"><h3>' + PS.esc(qt.business_name) + '(으)로 ' + W.send + '</h3>' +
           '<p>' + (S ? '무료 · 오늘 ' + qt.left + '건 남음 (하루 ' + qt.limit + '건)' : qt.left < 0 ? TN[qt.tier] + ' 플랜: 무제한' : qt.left > 0 ? TN[qt.tier] + ' 플랜 ' + qt.left + '건 남음 (30일 기준)' : ticket + ' 1장을 써요 (' + qt.credits + '장 남음)') +
             ' · ' + W.who + ' 마음에 들면 채팅을 시작해요</p>' +
-          '<label class="f-l">' + W.price + ' <small>(선택, 원) 비우면 가격 협의</small><input class="input" id="qPrice" inputmode="numeric" maxlength="12" placeholder="' + (S ? '예) 25000000' : '예) 1400000') + '"></label>' +
+          '<label class="f-l">' + W.price + ' <small>(선택, 원) 비우면 가격 협의</small><input class="input" id="qPrice" inputmode="numeric" maxlength="14" placeholder="' + (S ? '예) 25000000' : '예) 1400000') + '"></label>' +
           '<label class="f-l">' + W.leadL + ' <small>(선택)</small><input class="input" id="qLead" maxlength="30" placeholder="' + W.leadPh + '"></label>' +
           '<label class="f-l">' + W.quote + ' 내용<textarea class="input" id="qMsg" maxlength="500" placeholder="' + W.msgPh + '"></textarea></label>' +
           '<button class="btn" id="qSend">' + W.send + '</button></div>';
@@ -447,6 +461,7 @@
       var c = await sb.rpc('close_rfq', { p_id: r.id });
       if (c.data === 'ok') { PS.track('rfq_close', { rfq_id: r.id, kind: r.kind, quotes: v.quotes.length }); PS.toast('마감했어요'); detail(id); }
     };
+    if ($('qPrice')) moneyInput($('qPrice'));
     if ($('qSend')) $('qSend').onclick = async function () {
       var msg = $('qMsg').value.trim(), price = $('qPrice').value.replace(/[^\d]/g, '');
       if (!msg) { PS.toast(W.quote + ' 내용을 써 주세요'); return; }
