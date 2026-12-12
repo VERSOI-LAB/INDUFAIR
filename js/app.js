@@ -357,7 +357,7 @@
   // 구매 확정(received_at)과 정산 (정산 건은 판매자에게만 보임)
   PS.ORDER_SETTLE_COLUMNS = 'received_at,received_auto,order_settlements(fee_rate,fee_amount,net_amount,due_at,status,paid_at)';
   PS.FEE_RATE = 0.05;        // 판매 수수료율 (상품 금액 기준). 실제 계산은 DB 의 settlement_fee_rate() — 바꿀 때 같이 바꿀 것
-  PS.AUTO_RECEIVE_DAYS = 14; // 발송 후 이만큼 지나면 자동 구매 확정
+  PS.AUTO_RECEIVE_DAYS = 7; // 발송 후 7일 동안 확정이 없으면 8일째부터 자동 구매 확정 (DB auto_confirm_orders 와 같이 바꿀 것)
   PS.CARRIERS = [
     'CJ대한통운', '우체국택배', '한진택배', '롯데택배', '로젠택배',          // 종합 택배
     'GS25 편의점택배', 'CU 편의점택배', '홈픽',                              // 편의점·방문 수거
@@ -406,6 +406,12 @@
       if (req === 'requested') state += '<p class="ostate cancel"><b>' + (seller ? '구매자가 취소·반품을 요청했어요' : '취소·반품 요청 중') + '</b>' +
         '사유: ' + PS.esc(o.cancel_request_reason || '') + (seller ? (shipped ? '<br>동의하면 결제 금액이 전액 환불돼요. 보낸 물건은 구매자와 채팅으로 돌려받을 방법을 정해 주세요' : '')
           : '<br>판매자의 답을 기다리고 있어요') + '</p>';
+      // 구매자: 자동 구매 확정 날짜 안내 (발송 후 7일 동안 없으면 8일째부터)
+      if (!seller && shipped && !o.received_at && req !== 'requested') {
+        var autoAt = new Date(new Date(o.shipped_at).getTime() + PS.AUTO_RECEIVE_DAYS * 86400000); // 발송일을 1일째로 세면 8일째
+        state += '<p class="ostate"><b>물건을 받으면 확인 후 "구매 확정"을 눌러 주세요</b>문제가 있으면 확정 전에 "취소·반품 요청"을 보내 주세요. 발송 후 ' + PS.AUTO_RECEIVE_DAYS +
+          '일 동안 확정이나 요청이 없으면 ' + md(autoAt) + '부터 자동으로 구매 확정돼요</p>';
+      }
       if (req === 'rejected' && !seller) state += '<p class="ostate cancel"><b>판매자가 취소·반품 요청에 동의하지 않았어요</b>채팅으로 판매자와 이야기해 보세요. 설명과 다르거나 고장·파손된 물건이면 구매 확정 전에 고객센터로 알려 주세요</p>';
     }
     // 수령·정산 상태
@@ -423,7 +429,7 @@
       } else if (!received) {
         var auto = new Date(new Date(o.shipped_at).getTime() + PS.AUTO_RECEIVE_DAYS * 86400000);
         var fee = Math.floor(o.item_amount * PS.FEE_RATE);
-        state += '<p class="ostate settle"><b>정산 대기</b>구매자가 구매 확정을 누르면 3일 안에, 누르지 않으면 ' + md(auto) + ' 자동 확정 뒤에 정산돼요' +
+        state += '<p class="ostate settle"><b>정산 대기</b>구매자가 구매 확정을 누르면 3일 안에, 누르지 않으면 ' + md(auto) + '부터 자동 확정되어 정산돼요' +
           (req === 'requested' ? ' (취소·반품 요청에 답하기 전에는 보류)' : '') + '<br>예상 정산 금액 ' + won(o.item_amount - fee + o.shipping_fee) +
           ' (수수료 ' + Math.round(PS.FEE_RATE * 100) + '% ' + won(fee) + ' 제외)</p>';
       }
@@ -1046,7 +1052,7 @@
         '<li>배송비는 물건마다 다르고, 결제 전에 물품 금액과 따로 보여 드려요.</li></ul>' +
       '<h4>취소·환불</h4><ul>' +
         '<li>판매자가 보내기 전에는 주문 내역에서 바로 취소할 수 있고, 전액 환불돼요.</li>' +
-        '<li>보낸 뒤에도 "구매 확정"을 누르기 전까지는 주문 내역에서 취소·반품을 요청할 수 있고, 판매자가 동의하면 전액 환불돼요. 물건을 받으면 꼭 확인한 뒤에 구매를 확정해 주세요.</li>' +
+        '<li>보낸 뒤에도 "구매 확정"을 누르기 전까지는 주문 내역에서 취소·반품을 요청할 수 있고, 판매자가 동의하면 전액 환불돼요. 물건을 받으면 꼭 확인한 뒤에 구매를 확정해 주세요. 발송 후 7일 동안 확정이나 요청이 없으면 8일째부터 자동으로 확정돼요.</li>' +
         '<li>받은 물건이 설명과 다르거나 고장·파손된 경우 반품 후 환불해 드리고, 반품 배송비는 판매자가 내요. 이미 구매를 확정했다면 받은 날부터 7일 안에 고객센터로 알려 주세요.</li>' +
         '<li>사업자가 판매한 물건은 받은 날부터 7일 안에 단순 변심으로도 반품할 수 있어요. 이때 반품 배송비는 구매자가 내고, 사용했거나 훼손되어 가치가 떨어진 물건은 반품이 어려울 수 있어요.</li>' +
         '<li>환불은 결제한 수단으로 돌려 드리며, 카드사에 따라 3~7영업일이 걸릴 수 있어요.</li>' +
