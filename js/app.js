@@ -353,7 +353,7 @@
   // 결제가 끝난 주문과 취소된 주문만 (결제창에서 그만둔 주문은 제외)
   // 발송·취소 정보 (컬럼이 아직 없으면 빼고 조회)
   PS.ORDER_EXTRA_COLUMNS = 'shipped_at,carrier,tracking_no,cancel_request_status,cancel_request_reason,cancel_requested_at,canceled_at,canceled_by,cancel_reason,' +
-    'vbank_name,vbank_number,vbank_holder,vbank_due';
+    'vbank_name,vbank_number,vbank_holder,vbank_due,seller_business';
   // 가상계좌 입금 안내 (결제 완료 화면과 구매내역 카드에서 같이 씀)
   PS.vbankHtml = function (o) {
     var due = o.vbank_due ? new Date(o.vbank_due) : null;
@@ -366,7 +366,13 @@
   // 구매 확정(received_at) 전에는 발송 뒤에도 '취소·반품 요청', 확정 뒤에는 정산이 시작되고 앱에서 요청 불가
   // 구매 확정(received_at)과 정산 (정산 건은 판매자에게만 보임)
   PS.ORDER_SETTLE_COLUMNS = 'received_at,received_auto,order_settlements(fee_rate,fee_amount,net_amount,due_at,status,paid_at)';
-  PS.FEE_RATE = 0.05;        // 판매 수수료율 (상품 금액 기준). 실제 계산은 DB 의 settlement_fee_rate() — 바꿀 때 같이 바꿀 것
+  PS.FEE_RATE = 0.05;        // 사업자 판매자 중개 수수료율 (상품 금액 기준). 실제 계산은 DB 의 settlement_fee_rate() — 바꿀 때 같이 바꿀 것
+  PS.INDIVIDUAL_FEE = 1000;  // 개인 판매자 거래수수료 (원, 판매자 부담). DB 의 individual_trade_fee() 와 같이 바꿀 것
+  // 주문의 수수료: 사업자 판매자 5%, 개인 판매자 1,000원 (물품 금액보다 크면 물품 금액까지)
+  PS.orderFee = function (o) {
+    if (o.seller_business === false) return { amount: Math.min(PS.INDIVIDUAL_FEE, o.item_amount || 0), label: '거래수수료' };
+    return { amount: Math.floor((o.item_amount || 0) * PS.FEE_RATE), label: '중개 수수료 ' + Math.round(PS.FEE_RATE * 100) + '%' };
+  };
   PS.AUTO_RECEIVE_DAYS = 7; // 발송 후 7일 동안 확정이 없으면 8일째부터 자동 구매 확정 (DB auto_confirm_orders 와 같이 바꿀 것)
   PS.CARRIERS = [
     'CJ대한통운', '우체국택배', '한진택배', '롯데택배', '로젠택배',          // 종합 택배
@@ -439,14 +445,14 @@
         state += '<p class="ostate settle"><b>정산 완료 · ' + md(st.paid_at) + '</b>' + won(st.net_amount) + ' 입금</p>';
       } else if (st && st.status !== 'canceled') {
         state += '<p class="ostate settle"><b>' + (new Date(st.due_at) > new Date() ? '정산 예정 · ' + md(st.due_at) : '정산 처리 중') + '</b>' +
-          '정산 금액 ' + won(st.net_amount) + ' (상품 ' + won(o.item_amount) + ' − 수수료 ' + Math.round(st.fee_rate * 100) + '% ' + won(st.fee_amount) +
+          '정산 금액 ' + won(st.net_amount) + ' (상품 ' + won(o.item_amount) + ' − ' + (Number(st.fee_rate) > 0 ? '중개 수수료 ' + Math.round(st.fee_rate * 100) + '%' : '거래수수료') + ' ' + won(st.fee_amount) +
           (o.shipping_fee ? ' + 배송비 ' + won(o.shipping_fee) : '') + ')</p>';
       } else if (!received) {
         var auto = new Date(new Date(o.shipped_at).getTime() + PS.AUTO_RECEIVE_DAYS * 86400000);
-        var fee = Math.floor(o.item_amount * PS.FEE_RATE);
+        var fee = PS.orderFee(o);
         state += '<p class="ostate settle"><b>정산 대기</b>구매자가 구매 확정을 누르면 3일 안에, 누르지 않으면 ' + md(auto) + '부터 자동 확정되어 정산돼요' +
-          (req === 'requested' ? ' (취소·반품 요청에 답하기 전에는 보류)' : '') + '<br>예상 정산 금액 ' + won(o.item_amount - fee + o.shipping_fee) +
-          ' (수수료 ' + Math.round(PS.FEE_RATE * 100) + '% ' + won(fee) + ' 제외)</p>';
+          (req === 'requested' ? ' (취소·반품 요청에 답하기 전에는 보류)' : '') + '<br>예상 정산 금액 ' + won(o.item_amount - fee.amount + o.shipping_fee) +
+          ' (' + fee.label + ' ' + won(fee.amount) + ' 제외)</p>';
       }
     }
     var settled = !!(st && st.status === 'paid');
