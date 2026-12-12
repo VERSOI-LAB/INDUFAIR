@@ -23,6 +23,15 @@ export function bizFormat(v: string): string {
 
 // 최대 100개 한 번에 조회. 실패하면 null
 export async function ntsStatus(numbers: string[]): Promise<Record<string, NtsStatus> | null> {
+  const info = await ntsInfo(numbers);
+  if (!info) return null;
+  const out: Record<string, NtsStatus> = {};
+  for (const k of Object.keys(info)) out[k] = info[k].status;
+  return out;
+}
+
+// 상태 + 과세유형 코드 (tax_type_cd: 01 일반, 02·07 간이, 03 과세특례, 04 면세 …). 통신판매업 신고 면제(간이과세자) 판단에 씀
+export async function ntsInfo(numbers: string[]): Promise<Record<string, { status: NtsStatus; taxType: string | null }> | null> {
   const key = Deno.env.get("NTS_SERVICE_KEY");
   if (!key || !numbers.length) return null;
   try {
@@ -43,10 +52,13 @@ export async function ntsStatus(numbers: string[]): Promise<Record<string, NtsSt
       console.error("NTS body", JSON.stringify(j).slice(0, 300));
       return null;
     }
-    const out: Record<string, NtsStatus> = {};
+    const out: Record<string, { status: NtsStatus; taxType: string | null }> = {};
     for (const row of j.data) {
       const code = String(row.b_stt_cd || "");
-      out[bizDigits(row.b_no)] = code === "01" ? "active" : code === "02" ? "suspended" : code === "03" ? "closed" : "unregistered";
+      out[bizDigits(row.b_no)] = {
+        status: code === "01" ? "active" : code === "02" ? "suspended" : code === "03" ? "closed" : "unregistered",
+        taxType: row.tax_type_cd ? String(row.tax_type_cd) : null,
+      };
     }
     return out;
   } catch (e) {

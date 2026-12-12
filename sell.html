@@ -227,6 +227,18 @@
     </div>
   </section>
 
+  <!-- 물건을 올린 뒤: 안전결제 판매자 신청 안내 (나중에 / 신청하기) -->
+  <div class="sheet-bg" id="payBg"></div>
+  <div class="sheet" id="paySheet" role="dialog" aria-label="안전결제 판매자 신청">
+    <div class="handle"></div>
+    <h3 id="payTitle" style="font-size:19px;font-weight:800;margin:4px 4px 0">안전결제로도 팔아 보세요</h3>
+    <p id="payText" style="font-size:15px;color:var(--sub);line-height:1.6;margin:8px 4px 0"></p>
+    <div style="display:flex;gap:8px;margin-top:20px">
+      <button type="button" class="btn white" id="payLater">나중에</button>
+      <a class="btn" id="payApply" href="/pay-seller">신청하기</a>
+    </div>
+  </div>
+
   <div class="footer over-tabbar" id="footer">
     <button type="button" class="btn gray" id="prevBtn" hidden>이전</button>
     <button type="button" class="btn" id="nextBtn" disabled>다음</button>
@@ -836,6 +848,39 @@
     if (failed) PS.toast('사진 ' + failed + '장을 못 올렸어요');
     $('viewBtn').href = PS.productUrl(productId);
     go(5);
+    payPrompt();
+  }
+
+  // 안전결제 판매자 신청 안내. '나중에'를 누르면 다시 묻지 않지만,
+  // 사업자가 통신판매업 신고 면제 기준(직전 연도 50회 미만 또는 간이과세자)을 벗어나면 '나중에' 없이 신청하기만
+  async function payPrompt() {
+    if (!PS.SAFE_PAY) return;
+    var r = await sb.rpc('pay_seller_prompt');
+    var p = r.error ? null : r.data;
+    if (!p || p.done) return;
+    var laterKey = 'ps_pay_prompt_later_' + PS.user.id;
+    var later = false;
+    try { later = !!localStorage.getItem(laterKey); } catch (e) {}
+    if (later && !p.must) return;
+    if (p.kind === 'individual') {
+      $('payText').textContent = '정산 계좌만 등록하면 구매자가 가상계좌로 안전하게 결제할 수 있어요. 판매 대금은 구매 확정 뒤 계좌로 들어오고, 거래수수료 ' +
+        PS.INDIVIDUAL_FEE.toLocaleString('ko-KR') + '원을 빼요.';
+    } else if (p.must) {
+      $('payTitle').textContent = '안전결제 판매자 신청이 필요해요';
+      $('payText').textContent = '작년 판다산다 판매가 ' + (p.sales_last_year || 0) + '회이고 간이과세자가 아니라서 통신판매업 신고 면제 기준을 넘었어요. 신고번호를 알려 주세요.';
+    } else {
+      $('payText').textContent = '정산 계좌를 등록하고 통신판매업 신고번호(면제 대상이면 체크)를 알려 주면, 구매자가 카드·간편결제로 바로 결제할 수 있어요. 중개 수수료 ' +
+        Math.round(PS.FEE_RATE * 100) + '%를 정산할 때 빼요.';
+    }
+    $('payLater').hidden = !!p.must;
+    $('paySheet').classList.add('show');
+    $('payBg').classList.add('show');
+    var close = function () { $('paySheet').classList.remove('show'); $('payBg').classList.remove('show'); };
+    $('payLater').onclick = function () {
+      try { localStorage.setItem(laterKey, String(Date.now())); } catch (e) {}
+      close();
+    };
+    $('payBg').onclick = function () { if (!p.must) close(); }; // 꼭 신청해야 하면 바깥을 눌러도 닫히지 않음
   }
 
   go(1);
