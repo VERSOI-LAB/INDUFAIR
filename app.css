@@ -229,6 +229,7 @@ p{margin:0;}
 
 /* 주문 카드 (판매관리의 주문 내역 / 구매내역의 결제한 주문) */
 .badge.paid{background:var(--success);color:#fff;}
+.badge.wait{background:#FF9500;color:#fff;}
 .ocard{margin-top:14px;padding:16px;border:1.5px solid var(--line);border-radius:16px;}
 .ocard.off{opacity:.6;}
 .ocard header{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:13px;color:var(--hint);}
@@ -253,6 +254,15 @@ p{margin:0;}
 .ocard .ostate.settle{background:#EAF2FE;}
 .ocard .ostate.settle b{color:#1E3FA8;}
 .ocard .ostate + .ostate{margin-top:8px;}
+.ocard .ostate a{color:var(--primary-dark,#1E3FA8);font-weight:700;text-decoration:underline;}
+/* 진행 단계: 결제 → 발송 → 수령 → 정산 */
+.ocard .osteps{display:flex;margin:12px 0 0;padding:0;list-style:none;counter-reset:ost;}
+.ocard .osteps li{flex:1;position:relative;padding-top:22px;text-align:center;font-size:12px;color:var(--hint);counter-increment:ost;}
+.ocard .osteps li::before{content:counter(ost);position:absolute;top:0;left:50%;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:var(--line,#E5E5EA);color:#fff;font-size:11px;font-weight:800;line-height:18px;z-index:1;}
+.ocard .osteps li + li::after{content:"";position:absolute;top:8px;right:50%;width:100%;height:2px;background:var(--line,#E5E5EA);}
+.ocard .osteps li.on{color:var(--text);font-weight:700;}
+.ocard .osteps li.on::before{content:"\2713";background:var(--success);}
+.ocard .osteps li.on + li.on::after{background:var(--success);}
 .ocard .oacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
 .ocard .oacts .btn{flex:1 1 140px;width:auto;}
 .ocard.off .ostate{opacity:1;}

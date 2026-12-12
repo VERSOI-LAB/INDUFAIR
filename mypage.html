@@ -121,7 +121,12 @@
       st.textContent = !v ? '' : { approved: '이용 중', requested: '확인 중', rejected: '반려됨' }[v.pay_status] || '신청 가능';
       var go = st.parentNode && st.parentNode.querySelector('.go'); if (go) go.style.marginLeft = '6px';
     }
-    if (!v) return;
+    // 개인 판매자도 안전결제로 팔 수 있어서, 사업자 인증을 안 했어도 결제된 주문이 있으면 계좌 등록 안내
+    if (!v) {
+      var oc = await sb.from('market_orders').select('id', { count: 'exact', head: true }).eq('seller_id', PS.user.id).eq('status', 'paid');
+      if (!oc.count) return;
+      v = { pay_status: 'approved' };
+    }
     var acct = await PS.myPayoutAccount();
     if (acct) return;
     var box = document.getElementById('payoutNeed');

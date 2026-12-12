@@ -1,6 +1,6 @@
 // 주문 취소 (전액 환불): 나이스페이먼츠 결제 취소 후 주문을 '취소됨'으로
 //   구매자: 판매자가 발송하기 전에만 바로 취소 (발송 뒤에는 request_order_cancel 로 요청)
-//   판매자: 결제된 주문은 언제든 취소 가능. 사유 필수 (구매자의 취소 요청에 동의하는 경우는 그 사유를 그대로 씀)
+//   판매자: 결제된 주문은 언제든 취소 가능. 사유 필수 (구매자의 취소·반품 요청에 동의하는 경우는 그 사유를 그대로 씀)
 // 필요한 비밀값: NICEPAY_CLIENT_ID, NICEPAY_SECRET_KEY (S 로 시작하는 clientId 는 샌드박스)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
   if (!orderId) return json({ code: "bad_request" }, 400);
 
   const { data: o } = await admin.from("market_orders")
-    .select("id,order_no,buyer_id,seller_id,status,payment_key,shipped_at,cancel_request_status,cancel_request_reason")
+    .select("id,order_no,buyer_id,seller_id,status,payment_key,shipped_at,cancel_request_status,cancel_request_reason,return_status,return_reason")
     .eq("id", orderId).maybeSingle();
   if (!o || (o.buyer_id !== user.id && o.seller_id !== user.id)) return json({ code: "order_not_found" }, 404);
   if (o.status === "canceled") return json({ ok: true, already: true });
@@ -49,6 +49,9 @@ Deno.serve(async (req) => {
   // 판매자가 구매자의 취소 요청에 동의하는 경우: 사유를 따로 안 쓰면 구매자의 요청 사유를 남김
   if (by === "seller" && !reason && o.cancel_request_status === "requested") {
     reason = "구매자 요청에 동의: " + (o.cancel_request_reason || "");
+  }
+  if (by === "seller" && !reason && o.return_status === "requested") {
+    reason = "구매자 반품 요청에 동의: " + (o.return_reason || "");
   }
   if (!reason) return json({ code: "reason_required" }, 400);
 
