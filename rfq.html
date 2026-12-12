@@ -70,6 +70,12 @@
   .quote .msg{margin-top:8px;line-height:1.55;white-space:pre-wrap;}
   .quote .lt{margin-top:4px;font-size:13px;color:var(--hint);}
   .quote .btn{margin-top:10px;height:44px;font-size:15px;}
+  .deal-st{margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--primary-light);font-size:14px;line-height:1.5;}
+  .deal-st b{font-weight:800;}
+  .deal-st.paid{background:#E9F8EE;}
+  .deal-calc{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--bg);font-size:14px;line-height:1.7;}
+  .deal-calc div{display:flex;justify-content:space-between;}
+  .deal-calc .net{font-weight:800;font-size:15px;}
   .prem-b{font-size:11px;font-weight:800;padding:2px 6px;border-radius:5px;background:var(--primary-light);color:#8A6400;}
 </style>
 </head>
@@ -106,7 +112,7 @@
     main.innerHTML =
       '<nav class="rq-tabs"><a href="' + qs('buy', cat) + '"' + (sell ? '' : ' class="on"') + '>구해요</a><a href="' + qs('sell', cat) + '"' + (sell ? ' class="on"' : '') + '>설비 처분</a></nav>' +
       (sell
-        ? '<div class="rq-hero" style="background:linear-gradient(135deg,#FFF6DD,#FFFBEF);border-color:#FBE3A6"><b>공장 정리·이전하세요?</b><span>설비 목록과 사진을 올리면 매입 업체들이 매입 제안가를 보내요. 여러 곳을 비교하고 마음에 드는 곳과만 채팅해요. 무료예요.</span>' +
+        ? '<div class="rq-hero" style="background:linear-gradient(135deg,#FFF6DD,#FFFBEF);border-color:#FBE3A6"><b>공장 정리·이전하세요?</b><span>설비 목록과 사진을 올리면 매입 업체들이 매입 제안가를 보내요. 여러 곳을 비교하고 마음에 드는 곳과만 채팅해요. 올리기·제안 받기는 무료이고, 안전결제로 거래가 되면 거래 금액의 5%가 중개 수수료예요.</span>' +
           '<a class="btn" href="/rfq/new?kind=sell">설비 처분 올리기</a></div>'
         : '<div class="rq-hero"><b>찾는 물건이 없나요?</b><span>구하는 물건을 올리면 같은 분류·근처 업체에 알려서 견적을 받아 드려요. 무료예요.</span>' +
           '<a class="btn" href="/rfq/new">구해요 올리기</a></div>') +
@@ -114,7 +120,7 @@
         return '<a class="chip' + (c === cat ? ' on' : '') + '" href="' + qs(kind, c) + '">' + (c || '전체') + '</a>';
       }).join('') + '</div>' +
       '<div id="rqList"><div class="skeleton" style="height:70px;margin-top:12px"></div><div class="skeleton" style="height:70px;margin-top:12px"></div></div>' +
-      '<p style="margin-top:20px;font-size:13px;color:var(--hint);line-height:1.6">업체는 ' + (sell ? '매입 제안을 보낼 수 있어요' + (PS.noPay ? '' : ' (프로 플랜 30일 3건, 비즈 10건, 그 밖에는 매입 제안권)') : '견적을 보낼 수 있어요' + (PS.noPay ? '' : ' (무료 30일 3건, 프로 30건, 비즈 무제한)')) + '. 올린 분의 연락처는 공개되지 않고, 마음에 드는 ' + (sell ? '제안' : '견적') + '이 있으면 올린 분이 채팅을 시작해요. <a href="/pricing#' + (sell ? 'offer' : 'quote') + '" style="font-weight:700;text-decoration:underline">업체 요금 안내</a></p>' +
+      '<p style="margin-top:20px;font-size:13px;color:var(--hint);line-height:1.6">업체는 ' + (sell ? '매입 제안을 무료로 보낼 수 있어요 (하루 3건)' : '견적을 보낼 수 있어요' + (PS.noPay ? '' : ' (무료 30일 3건, 프로 30건, 비즈 무제한)')) + '. 올린 분의 연락처는 공개되지 않고, 마음에 드는 ' + (sell ? '제안' : '견적') + '이 있으면 올린 분이 채팅을 시작해요. ' + (sell ? '' : '<a href="/pricing#quote" style="font-weight:700;text-decoration:underline">업체 요금 안내</a>') + '</p>' +
       '<div style="height:24px"></div>';
     var q = sb.from('rfq_requests').select('id,kind,title,category,region,quantity,budget,reason,status,quote_count,expires_at,created_at')
       .eq('kind', kind).eq('status', 'open').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(50);
@@ -164,7 +170,7 @@
     var chipRow = function (id, list) { return '<div class="chips" id="' + id + '" style="flex-wrap:wrap;margin-top:8px">' + list.map(function (c) { return '<button type="button" class="chip" data-v="' + PS.esc(c) + '">' + PS.esc(c) + '</button>'; }).join('') + '</div>'; };
     main.innerHTML =
       '<p style="margin-top:16px;color:var(--sub);line-height:1.6">' + (sell
-        ? '설비 목록을 자세히 쓰고 사진을 여러 장 올릴수록 정확한 매입 제안이 와요. 연락처는 쓰지 마세요. 제안이 오면 마음에 드는 곳과 채팅으로 이어 가요.'
+        ? '설비 목록을 자세히 쓰고 사진을 여러 장 올릴수록 정확한 매입 제안이 와요. 연락처는 쓰지 마세요. 제안이 오면 마음에 드는 곳과 채팅으로 이어 가요.<br><b style="color:var(--text)">올리기·제안 받기는 무료예요.</b> 마음에 드는 업체와 안전결제로 거래하면, 넘겨준 뒤 거래 금액에서 중개 수수료 5%를 빼고 정산해 드려요.'
         : '구하는 물건을 자세히 쓸수록 정확한 견적이 와요. 연락처는 쓰지 마세요. 견적이 오면 채팅으로 이어 갈 수 있어요.') + '</p>' +
       '<label class="f-l">' + (sell ? '제목' : '무엇을 구하나요?') + '<input class="input" id="fTitle" maxlength="60" placeholder="' + (sell ? '예) 공장 이전으로 CNC·콤프레샤 등 설비 일괄 처분' : '예) 10마력 스크류 콤프레샤') + '" value="' + PS.esc(PS.param('q') || '') + '"></label>' +
       (sell ? '<div class="f-l">처분 사유</div>' + chipRow('fReason', REASONS) : '') +
@@ -238,6 +244,87 @@
     };
   }
 
+  // ---- 아래에서 올라오는 창 ----
+  function openSheet(inner, opts) {
+    var bg = document.createElement('div'); bg.className = 'sheet-bg';
+    var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog');
+    sh.innerHTML = '<div class="handle"></div>' + inner;
+    document.body.appendChild(bg); document.body.appendChild(sh);
+    requestAnimationFrame(function () { bg.classList.add('show'); sh.classList.add('show'); });
+    var close = function () { sh.classList.remove('show'); bg.classList.remove('show'); setTimeout(function () { bg.remove(); sh.remove(); }, 250); };
+    bg.onclick = close;
+    sh.querySelectorAll('[data-close]').forEach(function (b) { b.onclick = close; });
+    return { el: sh, close: close };
+  }
+
+  // 무료 견적을 다 썼을 때만 보여 주는 업체 유료 서비스 안내 (마이 메뉴에서는 뺌)
+  function planSheet(bizId) {
+    var href = '/biz-premium?id=' + encodeURIComponent(bizId);
+    openSheet('<h3 style="font-size:19px;font-weight:800;margin:4px 4px 0">견적을 더 보내려면</h3>' +
+      '<p style="font-size:15px;color:var(--sub);line-height:1.6;margin:8px 4px 0">무료 견적(30일 3건)을 다 썼어요. 아래 중 하나로 계속 보낼 수 있어요. 가격은 부가세 별도예요.</p>' +
+      '<div class="deal-calc" style="margin-top:14px">' +
+        '<div><span><b>프로 플랜</b> · 견적 30일 30건, 동네 업체 맨 앞</span><span>월 3만 원</span></div>' +
+        '<div><span><b>비즈 플랜</b> · 견적 무제한</span><span>월 9만 원</span></div>' +
+        '<div><span><b>견적권 10장</b> · 기간 제한 없음</span><span>2만 원</span></div></div>' +
+      '<a class="btn" href="' + href + '" style="margin-top:18px" onclick="PS.track(\'rfq_plan_sheet\',{to:\'premium\'})">플랜·견적권 고르기</a>' +
+      '<button type="button" class="btn white" data-close style="margin-top:8px">닫기</button>');
+  }
+
+  // 설비 처분: 제안마다 안전결제 거래 상태 / 버튼
+  function dealHtml(q, i) {
+    var d = q.deal;
+    if (d && d.status === 'paid') return '<div class="deal-st paid"><b>' + PS.esc(PS.won(d.amount)) + ' 결제 완료</b> · 설비를 넘겨준 뒤 판매관리에서 전달 완료를 눌러 주세요. 구매 확정되면 수수료 5%를 빼고 정산돼요.</div>';
+    if (d && d.status === 'offered') return '<div class="deal-st"><b>' + PS.esc(PS.won(d.amount)) + '</b> 안전결제 요청을 보냈어요. 업체가 결제하면 알려 드려요. ' +
+      '<button type="button" data-deal-cancel="' + d.id + '" style="text-decoration:underline;color:var(--sub)">요청 취소</button></div>' +
+      '<button class="btn white small" data-deal="' + i + '" style="margin-top:8px">금액 바꿔서 다시 요청</button>';
+    return '<button class="btn" data-deal="' + i + '">이 업체와 안전결제로 거래하기</button>';
+  }
+
+  function dealSheet(r, v, q) {
+    if (!v.has_payout) {
+      if (confirm('안전결제로 받으려면 정산받을 계좌를 먼저 등록해야 해요. 지금 등록할까요?')) location.href = '/pay-seller?next=' + encodeURIComponent(location.pathname);
+      return;
+    }
+    var rate = 0.05;
+    var s = openSheet('<h3 style="font-size:19px;font-weight:800;margin:4px 4px 0">' + PS.esc(q.business_name || '업체') + '와 안전결제로 거래</h3>' +
+      '<p style="font-size:14px;color:var(--sub);line-height:1.6;margin:8px 4px 0">업체가 이 금액을 판다산다로 결제하면, 설비를 넘겨준 뒤 구매 확정될 때 정산해 드려요. 업체와 채팅으로 금액을 먼저 정해 두면 좋아요.</p>' +
+      '<label class="f-l">거래 금액 <small>(원)</small><input class="input" id="dAmt" inputmode="numeric" maxlength="13" value="' + (q.deal ? q.deal.amount : q.price || '') + '" placeholder="예) 25000000"></label>' +
+      '<label class="f-l">업체에 남길 말 <small>(선택)</small><input class="input" id="dNote" maxlength="100" placeholder="예) 철거·반출 포함, 12월 20일까지"></label>' +
+      '<div class="deal-calc" id="dCalc"></div>' +
+      '<button type="button" class="btn" id="dSend" style="margin-top:16px">거래 요청 보내기</button>' +
+      '<button type="button" class="btn white" data-close style="margin-top:8px">닫기</button>');
+    var amt = function () { return Number(String(s.el.querySelector('#dAmt').value).replace(/[^\d]/g, '')) || 0; };
+    var calc = function () {
+      var a = amt(), fee = Math.floor(a * rate);
+      s.el.querySelector('#dCalc').innerHTML = '<div><span>거래 금액</span><span>' + a.toLocaleString('ko-KR') + '원</span></div>' +
+        '<div><span>중개 수수료 5% (판매자 부담)</span><span>-' + fee.toLocaleString('ko-KR') + '원</span></div>' +
+        '<div class="net"><span>정산받을 금액</span><span>' + (a - fee).toLocaleString('ko-KR') + '원</span></div>';
+    };
+    s.el.querySelector('#dAmt').addEventListener('input', calc); calc();
+    s.el.querySelector('#dSend').onclick = async function () {
+      var a = amt(), note = s.el.querySelector('#dNote').value.trim(), btn = this;
+      if (a < 1000) { PS.toast('거래 금액을 1,000원 이상으로 적어 주세요'); return; }
+      btn.disabled = true;
+      var res = await sb.rpc('create_rfq_deal', { p_quote: q.id, p_amount: a, p_note: note });
+      var d = res.data || {};
+      if (res.error || d.error) {
+        btn.disabled = false;
+        if (d.error === 'need_payout') { location.href = '/pay-seller?next=' + encodeURIComponent(location.pathname); return; }
+        PS.toast({ blocked: '차단한 사이에서는 거래할 수 없어요', bad_amount: '금액을 다시 확인해 주세요' }[d.error] || '요청하지 못했어요. 잠시 후 다시 해 주세요');
+        return;
+      }
+      PS.track('rfq_deal', { rfq_id: r.id, amount: a });
+      // 업체에게 채팅으로 결제 링크를 보냄
+      var c = await sb.rpc('start_direct_chat', { p_other: q.seller_id });
+      var cid = c.data && c.data.id;
+      if (cid) await sb.from('messages').insert({ chat_id: cid, sender_id: PS.user.id,
+        message: '[설비 처분] ' + r.title + '\n' + a.toLocaleString('ko-KR') + '원에 안전결제로 매입 거래를 요청했어요.' + (note ? '\n' + note : '') + '\n결제하기: ' + location.origin + '/checkout?deal=' + d.id });
+      s.close();
+      PS.toast('거래 요청을 보냈어요. 업체가 결제하면 알려 드려요');
+      detail(r.id);
+    };
+  }
+
   // ---- 상세 ----
   async function detail(id) {
     $('back').href = '/rfq';
@@ -251,6 +338,7 @@
     }
     var r = v.rfq;
     var S = r.kind === 'sell';
+    var showPlans = false;
     // 구해요 / 설비 처분 문구
     var W = S
       ? { name: '설비 처분', quote: '매입 제안', quotes: '받은 매입 제안', send: '매입 제안 보내기', price: '매입 제안가', qty: '설비 수', budget: '희망 금액', who: '올린 분이',
@@ -280,28 +368,37 @@
         return '<div class="quote"><div class="hd">' + (q.business_id ? '<a href="' + PS.bizUrl(q.business_id) + '">' + PS.esc(q.business_name || '업체') + '</a>' : '<b>' + PS.esc(q.business_name || '업체') + '</b>') +
           (q.premium ? '<span class="prem-b">프리미엄</span>' : '') + '<span class="pr">' + (q.price == null ? '가격 협의' : PS.esc(PS.won(q.price))) + '</span></div>' +
           '<div class="msg">' + PS.esc(q.message) + '</div><div class="lt">' + PS.esc([q.lead_time ? W.leadL + ' ' + q.lead_time : '', PS.ago(q.created_at)].filter(Boolean).join(' · ')) + '</div>' +
-          '<button class="btn" data-chat="' + i + '">채팅으로 이어 가기</button></div>';
+          (S ? dealHtml(q, i) : '') +
+          '<button class="btn' + (S ? ' white' : '') + '" data-chat="' + i + '">채팅으로 이어 가기</button></div>';
       }).join('') + '</div>' : '<p style="margin-top:8px;color:var(--sub)">아직 ' + W.quote + '이 없어요. 업체가 보내면 알림으로 알려 드려요.</p>';
       if (r.status === 'open') html += '<button class="btn white small" id="closeBtn" style="margin-top:20px">' + W.done + '</button>';
     } else if (v.role === 'quoted') {
       var m = v.my_quote;
       html += '<div class="box"><h3>보낸 ' + W.quote + '</h3><p>' + (m.price == null ? '가격 협의' : PS.esc(PS.won(m.price))) + (m.lead_time ? ' · ' + W.leadL + ' ' + PS.esc(m.lead_time) : '') + '</p>' +
         '<p style="color:var(--text);white-space:pre-wrap">' + PS.esc(m.message) + '</p><p>' + W.who + ' 채팅을 시작하면 채팅 알림으로 알려 드려요.</p></div>';
+      var md = v.my_deal;
+      if (S && md && md.status === 'offered') html += '<div class="box" style="background:var(--primary-light);border-color:var(--primary)"><h3>안전결제 거래 요청이 왔어요</h3>' +
+        '<p>올린 분이 <b style="color:var(--text)">' + PS.esc(PS.won(md.amount)) + '</b>에 매입 거래를 요청했어요.' + (md.note ? ' “' + PS.esc(md.note) + '”' : '') + '</p>' +
+        '<p>결제한 돈은 판다산다가 보관하고, 설비를 넘겨받은 뒤 구매 확정하면 올린 분에게 전달돼요. 매입하는 쪽에 붙는 수수료는 없어요.</p>' +
+        '<a class="btn" href="/checkout?deal=' + md.id + '">' + PS.esc(PS.won(md.amount)) + ' 결제하기</a></div>';
+      else if (S && md && md.status === 'paid') html += '<div class="box" style="background:#E9F8EE;border-color:#BFE8CC"><h3>결제를 마쳤어요</h3><p>' + PS.esc(PS.won(md.amount)) + ' · 설비를 넘겨받으면 구매내역에서 구매 확정해 주세요.</p><a class="btn white" href="/purchases">구매내역 보기</a></div>';
     } else if (v.role === 'seller' && r.status === 'open') {
       var qt = v.quota, TN = { free: '무료', pro: '프로', biz: '비즈' }, ticket = S ? '매입 제안권' : '견적권';
       var planHref = '/biz-premium?id=' + encodeURIComponent(qt.business_id);
-      if (qt.left === 0 && !qt.credits && PS.noPay) {
+      if (S && qt.left === 0) {
+        html += '<div class="box"><h3>오늘 보낼 수 있는 매입 제안을 다 썼어요</h3><p>매입 제안은 무료로 하루 ' + qt.limit + '건까지 보낼 수 있어요. 내일 다시 보내 주세요.</p></div>';
+      } else if (qt.left === 0 && !qt.credits && PS.noPay) {
         html += '<div class="box"><h3>지금은 ' + PS.esc(qt.business_name) + '(으)로 ' + W.quote + '을 보낼 수 없어요</h3>' +
           '<p>' + (qt.limit ? '최근 30일 동안 보낼 수 있는 ' + W.quote + ' ' + qt.limit + '건을 다 썼어요. 30일이 지나면 다시 보낼 수 있어요.' : '이 업체는 아직 ' + W.quote + '을 보낼 수 없어요.') + '</p></div>';
       } else if (qt.left === 0 && !qt.credits) {
         html +='<div class="box" style="background:var(--primary-light);border-color:var(--primary)"><h3>' +
-            (qt.limit ? '최근 30일 ' + TN[qt.tier] + ' 플랜 ' + W.quote + ' ' + qt.limit + '건을 다 썼어요' : W.quote + '은 프로·비즈 플랜이나 ' + ticket + '으로 보낼 수 있어요') + '</h3>' +
-          '<p>' + (S ? '프로 플랜(월 3만 원, 부가세 별도)은 매입 제안 30일 3건, 비즈는 10건이에요. 플랜 없이 매입 제안권 3장(3만 원, 부가세 별도)으로도 보낼 수 있어요.'
-                     : '프로 플랜(월 3만 원, 부가세 별도)은 견적 30일 30건, 비즈는 무제한이에요. 플랜 없이 견적권 10장(2만 원, 부가세 별도)으로도 보낼 수 있어요.') + '</p>' +
-          '<a class="btn" id="upsellBtn" href="' + planHref + '">플랜·' + ticket + ' 보기</a></div>';
+            '최근 30일 ' + TN[qt.tier] + ' 플랜 ' + W.quote + ' ' + qt.limit + '건을 다 썼어요</h3>' +
+          '<p>프로·비즈 플랜이나 견적권이 있으면 계속 보낼 수 있어요.</p>' +
+          '<button type="button" class="btn" id="upsellBtn">플랜·견적권 보기</button></div>';
+        showPlans = true;
       } else {
         html += '<div class="box"><h3>' + PS.esc(qt.business_name) + '(으)로 ' + W.send + '</h3>' +
-          '<p>' + (qt.left < 0 ? TN[qt.tier] + ' 플랜: 무제한' : qt.left > 0 ? TN[qt.tier] + ' 플랜 ' + qt.left + '건 남음 (30일 기준)' : ticket + ' 1장을 써요 (' + qt.credits + '장 남음)') +
+          '<p>' + (S ? '무료 · 오늘 ' + qt.left + '건 남음 (하루 ' + qt.limit + '건)' : qt.left < 0 ? TN[qt.tier] + ' 플랜: 무제한' : qt.left > 0 ? TN[qt.tier] + ' 플랜 ' + qt.left + '건 남음 (30일 기준)' : ticket + ' 1장을 써요 (' + qt.credits + '장 남음)') +
             ' · ' + W.who + ' 마음에 들면 채팅을 시작해요</p>' +
           '<label class="f-l">' + W.price + ' <small>(선택, 원) 비우면 가격 협의</small><input class="input" id="qPrice" inputmode="numeric" maxlength="12" placeholder="' + (S ? '예) 25000000' : '예) 1400000') + '"></label>' +
           '<label class="f-l">' + W.leadL + ' <small>(선택)</small><input class="input" id="qLead" maxlength="30" placeholder="' + W.leadPh + '"></label>' +
@@ -317,7 +414,19 @@
     html += '<button type="button" class="btn white small" id="shareRq" style="margin-top:20px">' + PS.icon('send', 18) + ' ' + W.share + '</button><div style="height:32px"></div>';
     main.innerHTML = html;
     PS.bindShare($('shareRq'), r.title + ' ' + W.name + ' - 판다산다', S ? r.title + ' — 매입 제안을 받고 있어요' : r.title + ' 구하는 분이 있어요. 견적을 보내 보세요', '/rfq/' + r.id);
-    if (v.role === 'seller' && $('upsellBtn')) PS.track('rfq_quota_full', { rfq_id: r.id });
+    if (v.role === 'seller' && $('upsellBtn')) {
+      PS.track('rfq_quota_full', { rfq_id: r.id });
+      $('upsellBtn').onclick = function () { planSheet(v.quota.business_id); };
+      if (showPlans) planSheet(v.quota.business_id);
+    }
+    document.querySelectorAll('[data-deal]').forEach(function (b) { b.onclick = function () { dealSheet(r, v, v.quotes[Number(b.dataset.deal)]); }; });
+    document.querySelectorAll('[data-deal-cancel]').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('안전결제 거래 요청을 취소할까요?')) return;
+        var c = await sb.rpc('cancel_rfq_deal', { p_deal: b.dataset.dealCancel });
+        if (c.data === 'ok') { PS.toast('거래 요청을 취소했어요'); detail(id); } else PS.toast('취소하지 못했어요');
+      };
+    });
 
     document.querySelectorAll('[data-chat]').forEach(function (b) {
       b.onclick = async function () {

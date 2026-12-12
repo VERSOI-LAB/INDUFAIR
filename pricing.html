@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <title>업체 유료 서비스 한눈에 - 판다산다</title>
-<meta name="description" content="공구상·수리업체·중고기계 매입 업체를 위한 판다산다 유료 서비스. 업체 플랜(프로·비즈), 견적권, 매입 제안권, 광고를 상황별로 정리했어요. 업체 등록 후 30일은 프로 혜택 무료, 자동 결제 없음.">
+<meta name="description" content="공구상·수리업체·중고기계 매입 업체를 위한 판다산다 유료 서비스. 업체 플랜(프로·비즈), 견적권, 광고를 상황별로 정리했어요. 업체 등록 후 30일은 프로 혜택 무료, 자동 결제 없음.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="stylesheet" href="/app.css">
 <style>
@@ -54,7 +54,7 @@
       <ul>
         <li>동네 업체 목록 맨 앞에 고정</li>
         <li>내 물건 매일 자동 끌어올리기, 추천 물건 4개 노출</li>
-        <li>구해요 견적 30일 30건, 설비 처분 매입 제안 30일 3건</li>
+        <li>구해요 견적 30일 30건</li>
       </ul>
     </div>
 
@@ -64,7 +64,6 @@
       <ul>
         <li>프로 플랜의 노출 혜택 전부</li>
         <li>구해요 견적 무제한</li>
-        <li>설비 처분 매입 제안 30일 10건</li>
       </ul>
     </div>
 
@@ -80,11 +79,11 @@
 
     <div class="pr-card" id="offer">
       <div class="when">공장 설비 매물을 먼저 잡고 싶은 매입 업체라면</div>
-      <h3>매입 제안권 3장 <span id="p-offer_3">3만 원</span></h3>
+      <h3>설비 처분 매입 제안 <span>무료</span></h3>
       <ul>
-        <li>폐업·이전·설비 교체로 공장이 올린 설비 처분 요청에 매입가를 제안할 때 1건에 1장</li>
-        <li>설비 목록·사진을 보고 제안하면, 마음에 든 공장이 먼저 채팅을 걸어와요</li>
-        <li>무료 플랜은 매입 제안이 없어요. 프로는 30일 3건, 비즈는 10건이 포함돼요</li>
+        <li>폐업·이전·설비 교체로 공장이 올린 설비 처분 요청에 매입가를 제안해요. 업체 소개가 있으면 플랜 없이 하루 3건까지 무료예요</li>
+        <li>마음에 든 공장이 거래를 요청하면 안전결제로 결제하고, 설비를 넘겨받은 뒤 구매 확정해요. 매입하는 쪽 수수료는 없어요</li>
+        <li>중개 수수료 5%는 처분한 판매자가 내요 (정산할 때 빼요)</li>
       </ul>
       <a class="link" href="/rfq?k=sell">지금 처분 중인 설비 보기 ›</a>
     </div>
@@ -103,7 +102,7 @@
     <table class="pr-table" id="priceTable">
       <thead><tr><th>상품</th><th>내용</th><th style="text-align:right">가격(부가세 별도)</th></tr></thead>
       <tbody>
-        <tr><td>무료</td><td>견적 30일 3건, 매입 제안 없음</td><td class="n">0원</td></tr>
+        <tr><td>무료</td><td>견적 30일 3건, 매입 제안 하루 3건</td><td class="n">0원</td></tr>
         <tr><td colspan="3" style="color:var(--sub)">가격을 불러오는 중이에요</td></tr>
       </tbody>
     </table>
@@ -138,7 +137,7 @@
       if (el) el.textContent = (p.kind === 'plan' ? '월 ' : '') + won(p.supply_amount);
     });
     var tb = document.querySelector('#priceTable tbody');
-    tb.innerHTML = '<tr><td>무료</td><td>견적 30일 3건, 매입 제안 없음</td><td class="n">0원</td></tr>' + rows.map(function (p) {
+    tb.innerHTML = '<tr><td>무료</td><td>견적 30일 3건, 매입 제안 하루 3건</td><td class="n">0원</td></tr>' + rows.map(function (p) {
       var sale = p.list_supply && p.list_supply > p.supply_amount;
       return '<tr><td>' + PS.esc(p.name) + '</td><td>' + PS.esc((DESC[p.kind] || function () { return ''; })(p)) + '</td><td class="n">' + (sale ? '<s>' + won(p.list_supply) + '</s>' : '') + won(p.supply_amount) + '</td></tr>';
     }).join('');

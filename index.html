@@ -23,6 +23,24 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/app.css">
 <style>
+  .rq-home{margin-top:28px;}
+  .rq-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .rq-card{display:flex;flex-direction:column;padding:16px;border-radius:16px;background:linear-gradient(135deg,#EAF2FE,#F4F8FF);border:1.5px solid #D5E4FC;color:var(--text);min-width:0;}
+  .rq-card.sell{background:linear-gradient(135deg,#FFF6DD,#FFFBEF);border-color:#FBE3A6;}
+  .rq-card b{font-size:17px;font-weight:800;line-height:1.35;}
+  .rq-card span{margin-top:6px;font-size:13px;color:var(--sub);line-height:1.45;flex:1;}
+  .rq-card em{margin-top:10px;font-style:normal;font-size:14px;font-weight:800;color:#2F5BD3;}
+  .rq-card.sell em{color:#8A6400;}
+  .rq-card:active{transform:scale(.99);}
+  .rq-home-h{display:flex;align-items:center;justify-content:space-between;margin-top:18px;}
+  .rq-home-h b{font-size:17px;font-weight:800;}
+  .rq-home-h a{font-size:14px;color:var(--sub);font-weight:700;}
+  .rq-row{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);color:inherit;min-width:0;}
+  .rq-row:last-child{border-bottom:none;}
+  .rq-row .tg{flex-shrink:0;font-size:12px;font-weight:800;padding:3px 7px;border-radius:6px;background:#EAF2FE;color:#2F5BD3;}
+  .rq-row .tg.sell{background:#FFF6DD;color:#8A6400;}
+  .rq-row .t{flex:1;min-width:0;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .rq-row .m{flex-shrink:0;font-size:13px;color:var(--hint);}
   .hero{padding:28px 0 4px;text-align:center;}
   .hero .brand{margin:0 0 30px;line-height:0;}
   .hero .brand img{width:min(220px, 58vw);height:auto;margin:0 auto;}
@@ -101,7 +119,14 @@
       </a>
     </div>
 
-    <a class="dg-banner home-dg" href="/rfq/new" style="background:linear-gradient(135deg,#FFF6DD,#FFFBEF);border-color:#FBE3A6"><span class="dg-ico" aria-hidden="true" style="background:var(--primary);color:var(--text)">?</span><span class="dg-tx"><b>찾는 물건이 없나요? 구해요</b><span>올리면 근처 업체가 견적을 보내요 · 무료</span></span><span class="dg-arrow" aria-hidden="true" style="color:#B07A00">›</span></a>
+    <!-- 구해요 · 설비 처분: 카드 두 개 + 지금 올라온 요청 (업체가 홈에서 바로 일거리를 봄) -->
+    <section class="home-dg rq-home">
+      <div class="rq-cards">
+        <a class="rq-card" href="/rfq/new" onclick="PS.track('home_rfq',{to:'buy'})"><b>찾는 물건이 없나요?<br>구해요</b><span>올리면 근처 업체가 견적을 보내요 · 무료</span><em>구해요 올리기 ›</em></a>
+        <a class="rq-card sell" href="/liquidation" onclick="PS.track('home_rfq',{to:'sell'})"><b>공장 정리·이전?<br>설비 처분</b><span>설비 목록만 올리면 매입 업체가 제안해요 · 무료</span><em>설비 처분 올리기 ›</em></a>
+      </div>
+      <div id="rqHome" hidden><div class="rq-home-h"><b>지금 올라온 요청</b><a href="/rfq">모두 보기 ›</a></div><div id="rqHomeList"></div></div>
+    </section>
     <a class="dg-banner home-dg" href="/diagnose?from=home" style="margin-top:10px"><span class="dg-ico" aria-hidden="true">✓</span><span class="dg-tx"><b>우리 회사가 받을 수 있는 지원사업은?</b><span>업종·지역·규모만 고르면 30초 진단 · 무료</span></span><span class="dg-arrow" aria-hidden="true">›</span></a>
     <!-- 지원사업 / 교육·행사: 한 칸에 탭으로 (둘 다 펼치면 너무 길어서) -->
     <section class="info-home" id="infoHome" hidden>
@@ -212,6 +237,23 @@
     show(sp.length ? 'sp' : 'ev');
     $('infoHome').hidden = false;
   })();
+})();
+</script>
+<script>
+// 지금 올라온 구해요·설비 처분 요청 최근 3건 (없으면 칸을 숨김)
+(function () {
+  if (!window.sb || !window.PS) return;
+  sb.from('rfq_requests').select('id,kind,title,region,quote_count,created_at').eq('status', 'open').gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: false }).limit(3).then(function (r) {
+      var rows = r.data || [];
+      if (!rows.length) return;
+      document.getElementById('rqHomeList').innerHTML = rows.map(function (x) {
+        var sell = x.kind === 'sell';
+        return '<a class="rq-row" href="/rfq/' + x.id + '"><span class="tg' + (sell ? ' sell' : '') + '">' + (sell ? '설비 처분' : '구해요') + '</span>' +
+          '<span class="t">' + PS.esc(x.title) + '</span><span class="m">' + PS.esc([x.region ? x.region.split(/\s+/)[0] : '', (sell ? '제안 ' : '견적 ') + x.quote_count].filter(Boolean).join(' · ')) + '</span></a>';
+      }).join('');
+      document.getElementById('rqHome').hidden = false;
+    });
 })();
 </script>
 <script>if (window.PS && PS.renderAd) PS.renderAd('home', document.getElementById('homeAd'));</script>

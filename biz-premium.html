@@ -230,9 +230,8 @@
       '<div class="who">' + (biz ? PS.esc(biz.name) : '업체 소개를 먼저 올려 주세요') + '</div>' +
       '<div class="until">' + until + '</div>' +
       (biz ? '<div class="meters">' +
-        meter('견적 (30일)', me.usage.buy, '건') + meter('매입 제안 (30일)', me.usage.sell, '건') +
+        meter('견적 (30일)', me.usage.buy, '건') + meter('매입 제안 (오늘, 무료)', me.usage.sell, '건') +
         '<div class="meter"><span>견적권</span><b>' + me.credits.quote + '<small>장</small></b></div>' +
-        '<div class="meter"><span>매입 제안권</span><b>' + me.credits.offer + '<small>장</small></b></div>' +
       '</div>' : '<a class="btn" href="/biz/new" style="margin-top:16px">업체 소개 올리기 (무료)</a>') +
       '</div>';
   }
@@ -260,14 +259,14 @@
     if (tier === 'free') {
       return '<div class="plan"><div class="top"><b>무료</b>' + (me.tier === 'free' ? '<span class="cur">지금</span>' : '') + '</div>' +
         '<div class="price">0원</div><ul>' +
-        '<li>업체 소개 올리기 · 하루 한 번 직접 끌어올리기</li><li>구해요 견적 30일에 3건</li><li class="no">설비 처분 매입 제안 (매입 제안권으로)</li><li class="no">맨 앞 고정 · 매일 자동 끌어올리기</li></ul></div>';
+        '<li>업체 소개 올리기 · 하루 한 번 직접 끌어올리기</li><li>구해요 견적 30일에 3건</li><li>설비 처분 매입 제안 하루 3건 (무료)</li><li class="no">맨 앞 고정 · 매일 자동 끌어올리기</li></ul></div>';
     }
     var p = prod(tier + '_' + months), p1 = prod(tier + '_1');
     if (!p || !p1) return '';
     var perMonth = Math.round(p.supply_amount / p.months);
     var feats = tier === 'pro'
-      ? ['구해요 견적 30일에 <b>30건</b>', '설비 처분 매입 제안 30일에 <b>3건</b>', '동네 업체 맨 앞 고정 · 매일 자동 끌어올리기', '추천 물건 ' + MAX_PICKS + '개를 산다 화면 추천순 맨 앞에']
-      : ['구해요 견적 <b>무제한</b>', '설비 처분 매입 제안 30일에 <b>10건</b>', '동네 업체 맨 앞 고정 · 매일 자동 끌어올리기', '추천 물건 ' + MAX_PICKS + '개를 산다 화면 추천순 맨 앞에'];
+      ? ['구해요 견적 30일에 <b>30건</b>', '동네 업체 맨 앞 고정 · 매일 자동 끌어올리기', '추천 물건 ' + MAX_PICKS + '개를 산다 화면 추천순 맨 앞에']
+      : ['구해요 견적 <b>무제한</b>', '동네 업체 맨 앞 고정 · 매일 자동 끌어올리기', '추천 물건 ' + MAX_PICKS + '개를 산다 화면 추천순 맨 앞에'];
     var other = biz && biz.plan_tier && biz.plan_tier !== tier;
     return '<div class="plan' + (tier === 'pro' ? ' best' : '') + '"><div class="top"><b>' + TIER[tier] + '</b>' +
         (tier === 'pro' ? '<span class="rec">추천</span>' : '') + (cur ? '<span class="cur">이용 중</span>' : '') + '</div>' +
@@ -315,14 +314,14 @@
       '<div class="plans">' + planCard('pro') + planCard('biz') + planCard('free') + '</div></section>';
 
     html += '<section class="sec"><h2>이용권</h2><p class="d">플랜 한도를 다 쓴 뒤에 1장씩 써요. 쓴 만큼만 줄고, 기간 제한이 없어요.</p><div class="packs">' +
-      packCard('quote_10', '구해요 요청에 견적을 보낼 때 1장') + packCard('offer_3', '설비 처분 요청에 매입 제안을 보낼 때 1장') + '</div></section>';
+      packCard('quote_10', '구해요 요청에 견적을 보낼 때 1장') + '</div></section>';
 
     html += ordersHtml();
 
     // 결제·환불 기준 (이용약관 제17조와 같은 내용)
     html += '<div class="refund"><b>결제·환불 안내</b><ul>' +
       '<li>계좌이체로만 받아요. 입금이 확인되면 바로 적용되고, 세금계산서(영수)는 사업자 인증 정보로 자동 발행돼요.</li>' +
-      '<li>결제 후 7일 안이고 견적·매입 제안을 하나도 보내지 않았다면 전액 환불해 드려요.</li>' +
+      '<li>결제 후 7일 안이고 견적을 하나도 보내지 않았다면 전액 환불해 드려요.</li>' +
       '<li>그 뒤 플랜은 이미 시작한 달을 1개월 요금으로 빼고 남은 금액을, 이용권은 쓰지 않은 장수만큼 돌려드려요.</li>' +
       '<li>환불은 고객센터로 요청해 주세요. 환불분은 수정세금계산서로 처리돼요.</li></ul>' +
       '<a href="/terms#c6">이용약관 보기</a></div>';

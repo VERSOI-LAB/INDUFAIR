@@ -353,7 +353,7 @@
   // 결제가 끝난 주문과 취소된 주문만 (결제창에서 그만둔 주문은 제외)
   // 발송·취소 정보 (컬럼이 아직 없으면 빼고 조회)
   PS.ORDER_EXTRA_COLUMNS = 'shipped_at,carrier,tracking_no,cancel_request_status,cancel_request_reason,cancel_requested_at,canceled_at,canceled_by,cancel_reason,' +
-    'vbank_name,vbank_number,vbank_holder,vbank_due,seller_business';
+    'vbank_name,vbank_number,vbank_holder,vbank_due,seller_business,rfq_deal_id';
   // 가상계좌 입금 안내 (결제 완료 화면과 구매내역 카드에서 같이 씀)
   PS.vbankHtml = function (o) {
     var due = o.vbank_due ? new Date(o.vbank_due) : null;
@@ -370,6 +370,8 @@
   PS.INDIVIDUAL_FEE = 1000;  // 개인 판매자 거래수수료 (원, 판매자 부담). DB 의 individual_trade_fee() 와 같이 바꿀 것
   // 주문의 수수료: 사업자 판매자 5%, 개인 판매자 1,000원 (물품 금액보다 크면 물품 금액까지)
   PS.orderFee = function (o) {
+    // 설비 처분 매입 거래: 사업자·개인 상관없이 처분한 판매자가 5% (DB create_order_settlement 와 같음)
+    if (o.rfq_deal_id) return { amount: Math.floor((o.item_amount || 0) * PS.FEE_RATE), label: '매입 중개 수수료 ' + Math.round(PS.FEE_RATE * 100) + '%' };
     if (o.seller_business === false) return { amount: Math.min(PS.INDIVIDUAL_FEE, o.item_amount || 0), label: '거래수수료' };
     return { amount: Math.floor((o.item_amount || 0) * PS.FEE_RATE), label: '중개 수수료 ' + Math.round(PS.FEE_RATE * 100) + '%' };
   };
@@ -1485,6 +1487,31 @@
         '<span class="ad-cta">' + PS.esc(a.cta) + '</span></a></div>';
     PS.track('ad_view', { ad_id: a.id, placement: placement });
     el.querySelector('.ad-body').addEventListener('click', function () { PS.track('ad_click', { ad_id: a.id, placement: placement }); });
+  };
+
+  // ---- 업체 주인 요약 카드 (마이·업체 소개 관리): 최근 7일 새 요청(분야 상관없이 전체), 남은 견적·견적권, 오늘 남은 매입 제안 ----
+  // DB biz_rfq_summary(). 업체 소개가 없으면 아무것도 그리지 않음
+  PS.bizRfqCard = async function (el) {
+    if (!el || !window.sb) return;
+    var r;
+    try { r = await sb.rpc('biz_rfq_summary'); } catch (e) { return; }
+    var s = r && !r.error && r.data;
+    if (!s) { el.innerHTML = ''; return; }
+    var cell = function (label, val) { return '<div style="flex:1;min-width:0;padding:10px 8px;border-radius:12px;background:var(--bg);text-align:center"><span style="display:block;font-size:12px;color:var(--hint)">' + label + '</span><b style="display:block;margin-top:2px;font-size:16px">' + val + '</b></div>'; };
+    var link = function (href, tag, n, txt) {
+      return '<a href="' + href + '" style="display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);color:inherit">' +
+        '<span style="font-size:12px;font-weight:800;padding:3px 7px;border-radius:6px;' + tag + '</span><span style="flex:1;font-size:15px;font-weight:700">' + txt + '</span>' +
+        '<b style="font-size:15px;color:' + (n ? 'var(--danger)' : 'var(--hint)') + '">' + n + '건</b><span style="color:var(--hint)">›</span></a>';
+    };
+    el.innerHTML = '<section class="mcard" style="padding:16px 20px">' +
+      '<h3 style="padding:0;margin:0 0 4px">' + PS.esc(s.business_name) + ' 일거리 <small style="font-weight:600;color:var(--hint);font-size:13px">최근 7일 새 요청</small></h3>' +
+      link('/rfq', 'background:#EAF2FE;color:#2F5BD3">구해요', s.new_buy, '견적 보낼 새 요청') +
+      link('/rfq?k=sell', 'background:#FFF6DD;color:#8A6400">설비 처분', s.new_sell, '매입 제안할 새 요청') +
+      '<div style="display:flex;gap:8px;margin-top:12px">' +
+        cell('남은 견적 (30일)', s.quote_left < 0 ? '무제한' : s.quote_left + '건') +
+        cell('견적권', s.quote_credits + '장') +
+        cell('오늘 매입 제안', s.offer_left + '/' + s.offer_limit + '건') +
+      '</div><p style="margin-top:8px;font-size:12px;color:var(--hint)">매입 제안은 무료로 하루 ' + s.offer_limit + '건까지 보낼 수 있어요.</p></section>';
   };
 
   // ---- 통신판매업 신고 면제 기준을 넘은 사업자: 로그인하면(브라우저 세션마다 한 번) 안전결제 판매자 신청 창 ----

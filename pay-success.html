@@ -25,7 +25,7 @@
   var box = document.getElementById('box');
   var pid = PS.param('pid');
   var seller = PS.param('seller');
-  var back = seller ? '/cart' : pid ? PS.productUrl(pid) : '/';
+  var back = PS.param('deal') ? '/checkout?deal=' + encodeURIComponent(PS.param('deal')) : seller ? '/cart' : pid ? PS.productUrl(pid) : '/';
   function show(ok, title, sub, extra) {
     box.innerHTML = PS.sticker(ok ? 'thanks' : 'sorry', 140) + '<b>' + PS.esc(title) + '</b>' + PS.esc(sub || '') + (extra || '') +
       '<div style="margin-top:24px;display:grid;gap:8px">' +
