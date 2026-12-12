@@ -57,6 +57,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var main = $('main');
   var certBlob = null;
+  // 통신판매업 신고 (정부24 민원 신청 화면)
+  var MAIL_ORDER_URL = 'https://www.gov.kr/mw/EgovPageLink.do?link=minwon/AA040_std_form';
 
   PS.ready.then(async function (user) {
     if (!user) return PS.goLogin();
@@ -101,7 +103,8 @@
     var steps = '<div class="steps">' +
       step(bizOk, 1, '사업자 인증', PS.esc(v.company_name) + ' · ' + (bizOk ? '국세청 확인 완료' : '국세청 확인 중이거나 휴·폐업 상태'), '') +
       acctStep +
-      step(status === 'approved' || status === 'requested', 3, '통신판매업 신고 확인', status === 'approved' ? '확인 완료' : status === 'requested' ? '운영팀이 확인하고 있어요 (영업일 1~2일)' : '신고번호를 알려 주세요 (면제 대상이면 체크)', '') +
+      step(status === 'approved' || status === 'requested', 3, '통신판매업 신고 확인', status === 'approved' ? '확인 완료' : status === 'requested' ? '운영팀이 확인하고 있어요 (영업일 1~2일)' : '신고번호를 알려 주세요 (면제 대상이면 체크)',
+        status === 'approved' || status === 'requested' ? '' : '<a class="btn small white" href="' + MAIL_ORDER_URL + '" target="_blank" rel="noopener">발급</a>') +
       '</div>';
 
     function bindAcct() {
