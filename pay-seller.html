@@ -71,8 +71,13 @@
     var v = r.error ? null : r.data;
     var acct = await PS.myPayoutAccount();
     var hasAcct = !!acct;
+    // 통신판매업 신고 면제 기준 (직전 연도 판매 50회 미만이거나 간이과세자)
+    var pr = await sb.rpc('pay_seller_prompt');
+    var info = (!pr.error && pr.data) || {};
+    var exemptOk = info.exempt_ok !== false;
     var bizOk = !!v && v.nts_status === 'active';
     var status = v ? v.pay_status || 'none' : 'none';
+    if (status === 'approved' && info.exempt_expired) status = 'expired'; // 면제로 승인됐는데 기준을 넘음 → 신고번호로 다시 신청
 
     var isBiz = !!v; // 사업자 인증을 신청한 판매자 (카드·간편결제와 5% 중개 수수료는 인증이 끝난 뒤부터)
     var head =
@@ -104,7 +109,7 @@
       step(bizOk, 1, '사업자 인증', PS.esc(v.company_name) + ' · ' + (bizOk ? '국세청 확인 완료' : '국세청 확인 중이거나 휴·폐업 상태'), '') +
       acctStep +
       step(status === 'approved' || status === 'requested', 3, '통신판매업 신고 확인', status === 'approved' ? '확인 완료' : status === 'requested' ? '운영팀이 확인하고 있어요 (영업일 1~2일)' : '신고번호를 알려 주세요 (면제 대상이면 체크)',
-        status === 'approved' || status === 'requested' ? '' : '<a class="btn small white" href="' + MAIL_ORDER_URL + '" target="_blank" rel="noopener">발급</a>') +
+        status === 'approved' || status === 'requested' ? '' : '<a class="btn small" href="' + MAIL_ORDER_URL + '" target="_blank" rel="noopener">발급</a>') +
       '</div>';
 
     function bindAcct() {
@@ -123,18 +128,22 @@
     if (!bizOk) { main.innerHTML = head + steps; return; }
 
     main.innerHTML = head + steps +
+      (status === 'expired' ? '<div class="err">작년 판다산다 판매가 ' + (info.sales_last_year || 0) + '회라 통신판매업 신고 면제 기준(직전 연도 50회 미만 또는 간이과세자)을 넘었어요. 신고번호를 알려 주세요.</div>'
+        : !exemptOk ? '<div class="info">작년 판다산다 판매가 ' + (info.sales_last_year || 0) + '회이고 간이과세자가 아니라서 통신판매업 신고 면제 대상이 아니에요. 신고번호를 알려 주세요.</div>' : '') +
       (status === 'rejected' ? '<div class="err">지난 신청이 반려됐어요' + (v.pay_reject_reason ? ': ' + PS.esc(v.pay_reject_reason) : '') + '. 내용을 고쳐서 다시 신청해 주세요.</div>' : '') +
       '<form id="form" novalidate style="margin-top:20px">' +
         '<label class="field"><span>통신판매업 신고번호</span><input class="input" id="mno" maxlength="40" autocomplete="off" placeholder="예) 제2026-경기성남-0000호" value="' + PS.esc(v.mail_order_no || '') + '"></label>' +
         '<label class="certbox" id="certBox" for="certInput">' + PS.icon3d('camera', 44) + '<b>신고증 사진 올리기</b><span>있으면 더 빨리 확인돼요 (선택)</span></label>' +
         '<input type="file" id="certInput" accept="image/*" hidden>' +
-        '<label class="chk"><input type="checkbox" id="exempt"' + (v.mail_order_exempt ? ' checked' : '') + '><span>신고 면제 대상이에요 (직전 연도 통신판매 50회 미만이거나 간이과세자). 운영팀이 사업자 정보를 보고 확인해요.</span></label>' +
+        (!exemptOk ? '' : '<label class="chk"><input type="checkbox" id="exempt"' + (v.mail_order_exempt ? ' checked' : '') + '><span>신고 면제 대상이에요 (직전 연도 통신판매 50회 미만이거나 간이과세자). 운영팀이 사업자 정보를 보고 확인해요.</span></label>') +
         '<div class="err" id="err" hidden></div>' +
         '<button class="btn" id="submit" type="submit" style="margin:24px 0"' + (hasAcct ? '' : ' disabled') + '>' + (hasAcct ? '신청하기' : '정산 계좌를 먼저 등록해 주세요') + '</button>' +
       '</form>';
     bindAcct();
-    $('exempt').addEventListener('change', function () { $('mno').disabled = this.checked; });
-    $('mno').disabled = $('exempt').checked;
+    if ($('exempt')) {
+      $('exempt').addEventListener('change', function () { $('mno').disabled = this.checked; });
+      $('mno').disabled = $('exempt').checked;
+    }
     $('certInput').addEventListener('change', function () {
       var f = this.files[0];
       this.value = '';
@@ -155,7 +164,7 @@
     e.preventDefault();
     var err = $('err');
     err.hidden = true;
-    var exempt = $('exempt').checked;
+    var exempt = !!($('exempt') && $('exempt').checked);
     var no = $('mno').value.trim();
     if (!exempt && !no) { err.textContent = '통신판매업 신고번호를 써 주세요'; err.hidden = false; return; }
     var btn = $('submit');
@@ -177,7 +186,8 @@
       not_verified: '사업자 인증을 먼저 해 주세요',
       nts_not_active: '국세청에서 계속사업자로 확인된 뒤 신청할 수 있어요',
       mail_order_required: '통신판매업 신고번호를 써 주세요',
-      payout_required: '정산 계좌를 먼저 등록해 주세요'
+      payout_required: '정산 계좌를 먼저 등록해 주세요',
+      exempt_not_allowed: '통신판매업 신고 면제 대상이 아니에요. 신고번호를 써 주세요'
     }[code] || '신청하지 못했어요. 잠시 후 다시 해 주세요';
     err.textContent = msg;
     err.hidden = false;

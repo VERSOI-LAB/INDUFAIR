@@ -2,7 +2,7 @@
 // 공개 정보만 다루므로 로그인 없이 호출 가능(pg_cron), 1시간 안 재실행은 무시
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { bizDigits, bizNoValid, ntsStatus } from "./nts.ts";
+import { bizDigits, bizNoValid, ntsInfo, ntsStatus } from "./nts.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -28,14 +28,16 @@ Deno.serve(async (req) => {
     .select("profile_id,biz_reg_no,nts_status").order("nts_checked_at", { ascending: true, nullsFirst: true }).limit(100);
   if (error || !rows?.length) return json({ checked: 0, error: error?.message });
 
-  const st = await ntsStatus(rows.map((r) => r.biz_reg_no));
+  const st = await ntsInfo(rows.map((r) => r.biz_reg_no));
   if (!st) return json({ checked: 0, error: "nts_unavailable" });
 
   let hidden = 0, restored = 0;
   for (const r of rows) {
-    const s = st[bizDigits(r.biz_reg_no)];
-    if (!s) continue;
-    await admin.from("business_verifications").update({ nts_status: s, nts_checked_at: new Date().toISOString() }).eq("profile_id", r.profile_id);
+    const info = st[bizDigits(r.biz_reg_no)];
+    if (!info) continue;
+    const s = info.status;
+    // 과세유형도 같이 저장 (간이과세자 → 통신판매업 신고 면제 판단)
+    await admin.from("business_verifications").update({ nts_status: s, nts_tax_type: info.taxType, nts_checked_at: new Date().toISOString() }).eq("profile_id", r.profile_id);
     if (s === "active") {
       const { data } = await admin.rpc("set_business_nts_visibility", { p_owner: r.profile_id, p_hide: false });
       restored += Number(data || 0);

@@ -130,9 +130,9 @@
     var acct = await PS.myPayoutAccount();
     if (acct) return;
     var box = document.getElementById('payoutNeed');
-    box.innerHTML = '<section class="mcard" style="background:var(--primary-light)"><div style="display:flex;gap:12px;align-items:center;padding:4px 0">' +
+    box.innerHTML = '<section class="mcard" style="background:var(--primary-light)"><div style="display:flex;gap:12px;align-items:center;padding:12px 20px">' +
       '<div style="flex:1;min-width:0"><b style="display:block;font-size:16px">정산 계좌를 등록해 주세요</b>' +
-      '<span style="font-size:14px;color:var(--sub)">' + (v.pay_status === 'approved' ? '계좌가 있어야 판매 대금을 받을 수 있어요' : '사업자 판매자는 계좌를 등록하고 안전결제를 신청할 수 있어요') + '</span></div>' +
+      '<span style="font-size:14px;color:var(--sub)">' + (v.pay_status === 'approved' ? '계좌가 있어야 판매 대금을 받을 수 있어요' : '계좌를 등록하면 안전결제로 팔 수 있어요') + '</span></div>' +
       '<button type="button" class="btn small" id="payoutBtn" style="width:auto;padding:0 16px;flex-shrink:0">등록</button></div></section>';
     document.getElementById('payoutBtn').addEventListener('click', function () {
       PS.openPayoutAccount({ onSaved: function () { box.innerHTML = ''; if (v.pay_status === 'none' || v.pay_status === 'rejected') location.href = '/pay-seller'; } });
