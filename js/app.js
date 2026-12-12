@@ -352,7 +352,17 @@
     'market_order_items(product_id,product_title,option_name,unit_price,qty,line_amount)';
   // 결제가 끝난 주문과 취소된 주문만 (결제창에서 그만둔 주문은 제외)
   // 발송·취소 정보 (컬럼이 아직 없으면 빼고 조회)
-  PS.ORDER_EXTRA_COLUMNS = 'shipped_at,carrier,tracking_no,cancel_request_status,cancel_request_reason,cancel_requested_at,canceled_at,canceled_by,cancel_reason';
+  PS.ORDER_EXTRA_COLUMNS = 'shipped_at,carrier,tracking_no,cancel_request_status,cancel_request_reason,cancel_requested_at,canceled_at,canceled_by,cancel_reason,' +
+    'vbank_name,vbank_number,vbank_holder,vbank_due';
+  // 가상계좌 입금 안내 (결제 완료 화면과 구매내역 카드에서 같이 씀)
+  PS.vbankHtml = function (o) {
+    var due = o.vbank_due ? new Date(o.vbank_due) : null;
+    var dueText = due ? (due.getMonth() + 1) + '월 ' + due.getDate() + '일 ' + String(due.getHours()).padStart(2, '0') + ':' + String(due.getMinutes()).padStart(2, '0') + '까지' : '';
+    return '<div class="vbank-box">' + PS.esc(o.vbank_name || '') + ' <b>' + PS.esc(o.vbank_number || '') + '</b>' +
+      (o.vbank_holder ? '<br>예금주 ' + PS.esc(o.vbank_holder) : '') +
+      '<br>입금할 금액 <b>' + Number(o.total_amount || 0).toLocaleString('ko-KR') + '원</b>' + (dueText ? '<br>입금 기한 ' + dueText : '') +
+      '<br><small>금액이 다르면 입금되지 않아요. 기한이 지나면 주문이 자동으로 취소돼요.</small></div>';
+  };
   // 구매 확정(received_at) 전에는 발송 뒤에도 '취소·반품 요청', 확정 뒤에는 정산이 시작되고 앱에서 요청 불가
   // 구매 확정(received_at)과 정산 (정산 건은 판매자에게만 보임)
   PS.ORDER_SETTLE_COLUMNS = 'received_at,received_auto,order_settlements(fee_rate,fee_amount,net_amount,due_at,status,paid_at)';
@@ -372,9 +382,10 @@
   };
   PS.myOrders = async function (role) {
     var q = function (cols) {
-      return sb.from('market_orders').select(cols)
-        .eq(role === 'seller' ? 'seller_id' : 'buyer_id', PS.user.id).in('status', ['paid', 'canceled'])
-        .order('created_at', { ascending: false }).limit(200);
+      var s = sb.from('market_orders').select(cols).eq(role === 'seller' ? 'seller_id' : 'buyer_id', PS.user.id);
+      // 판매자: 돈이 들어온 주문만 (가상계좌 입금 대기·입금 전 취소는 안 보임). 구매자: 입금 대기도 보임
+      s = role === 'seller' ? s.in('status', ['paid', 'canceled']).not('paid_at', 'is', null) : s.in('status', ['waiting', 'paid', 'canceled']);
+      return s.order('created_at', { ascending: false }).limit(200);
     };
     // 새 컬럼이 아직 없으면(마이그레이션 전) 차례로 줄여서 조회
     var res = await q(PS.ORDER_COLUMNS + ',' + PS.ORDER_EXTRA_COLUMNS + ',' + PS.ORDER_SETTLE_COLUMNS);
@@ -396,7 +407,11 @@
     var state = '';
     if (o.status === 'canceled') {
       state = '<p class="ostate cancel"><b>' + (o.canceled_by === 'seller' ? '판매자가 취소' : o.canceled_by === 'buyer' ? '구매자가 취소' : '취소됨') +
-        (o.canceled_at ? ' · ' + md(o.canceled_at) : '') + '</b>' + (o.cancel_reason ? '사유: ' + PS.esc(o.cancel_reason) : '') + '<br>결제 금액은 전액 환불돼요.</p>';
+        (o.canceled_at ? ' · ' + md(o.canceled_at) : '') + '</b>' + (o.cancel_reason ? '사유: ' + PS.esc(o.cancel_reason) : '') +
+        (!o.paid_at ? '<br>입금 전에 취소돼서 빠져나간 돈은 없어요.'
+          : o.payment_method === 'vbank' ? '<br>결제 금액은 주문할 때 적은 환불계좌로 돌려 드려요 (영업일 다음 날 오후 5시 무렵).' : '<br>결제 금액은 전액 환불돼요.') + '</p>';
+    } else if (o.status === 'waiting') {
+      state = '<p class="ostate"><b>입금 대기</b>아래 계좌로 입금하면 결제가 끝나고 판매자에게 주문이 전달돼요.</p>' + PS.vbankHtml(o);
     } else if (paid) {
       var turl = PS.trackingUrl(o.carrier, o.tracking_no);
       state = shipped
@@ -442,17 +457,20 @@
       if (req === 'requested') acts += btn('approve', '동의 (전액 환불)', '') + btn('reject', '요청 거절');
       if (!received) acts += btn('ship', shipped ? '송장 수정' : '발송 완료 입력', shipped || req === 'requested' ? 'white' : '');
       if (req !== 'requested' && !settled) acts += btn('cancel', '주문 취소'); // 정산이 끝난 주문은 취소 불가
+    } else if (o.status === 'waiting') {
+      acts += btn('cancel', '주문 취소');
     } else if (paid) {
       if (!shipped) acts += btn('cancel', '주문 취소');
       else if (!received && req !== 'requested') acts += btn('receive', '구매 확정', '') + btn('request', req === 'rejected' ? '취소·반품 다시 요청' : '취소·반품 요청');
     }
     if (paid && received) acts += btn('review', '거래 후기 남기기');
     // 진행 단계: 결제 → 발송 → 구매 확정 → (판매자) 정산
-    var steps = [['결제 완료', true], ['발송 완료', shipped], ['구매 확정', received]];
+    var steps = [['결제 완료', paid], ['발송 완료', shipped], ['구매 확정', received]];
     if (seller) steps.push(['정산 완료', settled]);
     var stepsHtml = o.status === 'canceled' ? '' : '<ol class="osteps">' + steps.map(function (s) { return '<li' + (s[1] ? ' class="on"' : '') + '>' + s[0] + '</li>'; }).join('') + '</ol>';
     // 결제 상태: 결제 완료 / 취소·반품 요청 중 / 취소·환불 완료
-    var badge = o.status === 'canceled' ? ['sold', o.shipped_at ? '환불 완료' : '취소·환불 완료']
+    var badge = o.status === 'canceled' ? ['sold', !o.paid_at ? '취소됨' : o.shipped_at ? '환불 완료' : '취소·환불 완료']
+      : o.status === 'waiting' ? ['wait', '입금 대기']
       : req === 'requested' ? ['wait', shipped ? '취소·반품 요청 중' : '취소 요청 중'] : ['paid', '결제 완료'];
     return '<article class="ocard' + (o.status === 'canceled' ? ' off' : '') + '">' +
       '<header><span class="badge ' + badge[0] + '">' + badge[1] + '</span>' +
@@ -500,7 +518,8 @@
       if (res.ok && d.ok) return '';
       return d.code === 'not_configured' ? '결제가 아직 준비 중이라 취소할 수 없어요'
         : d.code === 'already_settled' ? '이미 정산이 끝난 주문이라 여기서 취소할 수 없어요. 고객센터로 알려 주세요'
-        : d.code === 'already_shipped' ? '이미 발송된 주문이에요. 취소 요청을 보내 주세요'
+        : d.code === 'already_shipped' ? '이미 발송된 주문이에요. 취소·반품 요청을 보내 주세요'
+        : d.code === 'refund_account_required' ? '환불받을 계좌 정보가 없어요. 고객센터로 알려 주세요'
         : (d.message || '취소하지 못했어요. 잠시 후 다시 해 주세요');
     }
     function done(msg) { close(); PS.toast(msg); reload(); }
@@ -543,7 +562,9 @@
         var isReq = act === 'request', seller = role === 'seller';
         var s2 = open('<h3>' + (isReq ? '취소·반품 요청' : '주문 취소') + '</h3>' +
           '<p class="ohint">' + (isReq ? '이미 발송된 주문이라 판매자가 동의하면 결제 금액이 전액 환불돼요. 받은 물건은 판매자와 채팅으로 돌려보낼 방법을 정해 주세요. 설명과 다르거나 고장·파손된 물건이면 돌려보내는 비용은 판매자가 내요.'
-            : seller ? '사유는 구매자에게 그대로 보여요. 취소하면 결제 금액이 전액 환불돼요.' : '취소하면 결제 금액이 전액 환불돼요.') + '</p>' +
+            : seller ? '사유는 구매자에게 그대로 보여요. 취소하면 결제 금액이 전액 환불돼요.'
+            : o.status === 'waiting' ? '아직 입금 전이라 빠져나간 돈은 없어요. 취소하면 발급된 입금 계좌도 없어져요.'
+            : o.payment_method === 'vbank' ? '취소하면 결제 금액을 주문할 때 적은 환불계좌로 돌려 드려요.' : '취소하면 결제 금액이 전액 환불돼요.') + '</p>' +
           '<label class="field"><span>' + (isReq ? '요청 사유' : '취소 사유') + '</span><textarea class="textarea" id="oReason" maxlength="500" style="min-height:110px" placeholder="' +
             (seller ? '예) 재고가 부족해요 / 이미 판매된 물건이에요' : isReq ? '예) 사진과 다르게 모터가 작동하지 않아요' : '예) 다른 물건으로 잘못 주문했어요') + '"></textarea></label>' +
           '<button type="button" class="btn danger" id="oSubmit" style="margin-top:16px">' + (isReq ? '요청 보내기' : '주문 취소하고 환불하기') + '</button>');
@@ -560,7 +581,7 @@
             var err = await refund(o.id, reason);
             this.disabled = false;
             if (err) { PS.toast(err); return; }
-            done('주문을 취소했어요. 결제 금액은 환불돼요');
+            done(o.status === 'waiting' ? '주문을 취소했어요' : '주문을 취소했어요. 결제 금액은 환불돼요');
           }
         });
         return;

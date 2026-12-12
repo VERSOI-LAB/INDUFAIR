@@ -26,21 +26,25 @@
   var pid = PS.param('pid');
   var seller = PS.param('seller');
   var back = seller ? '/cart' : pid ? PS.productUrl(pid) : '/';
-  function show(ok, title, sub) {
-    box.innerHTML = PS.sticker(ok ? 'thanks' : 'sorry', 140) + '<b>' + PS.esc(title) + '</b>' + PS.esc(sub || '') +
+  function show(ok, title, sub, extra) {
+    box.innerHTML = PS.sticker(ok ? 'thanks' : 'sorry', 140) + '<b>' + PS.esc(title) + '</b>' + PS.esc(sub || '') + (extra || '') +
       '<div style="margin-top:24px;display:grid;gap:8px">' +
       (ok ? '<a class="btn" href="/purchases?tab=orders">구매내역 보기</a><a class="btn white" href="/">홈으로</a>' : '<a class="btn" href="' + back + '">물건으로 돌아가기</a>') + '</div>';
   }
   await PS.ready;
   try {
     var orderNo = PS.param('orderId');
-    var r = await sb.from('market_orders').select('status,total_amount').eq('order_no', orderNo).maybeSingle();
+    var r = await sb.from('market_orders').select('status,total_amount,vbank_name,vbank_number,vbank_holder,vbank_due').eq('order_no', orderNo).maybeSingle();
     var o = r.data;
     if (o && o.status === 'paid') {
       PS.track('purchase', { order_id: orderNo, amount: o.total_amount || 0 });
       // 장바구니에서 결제한 물건 빼기
       try { var keys = JSON.parse(sessionStorage.getItem('ps_paid_cart') || '[]'); if (keys.length) PS.cart.removeMany(keys); sessionStorage.removeItem('ps_paid_cart'); } catch (e) {}
       show(true, '결제가 끝났어요!', '판매자에게 알려 드릴게요. 물건을 받으면 거래가 마무리돼요.');
+    } else if (o && o.status === 'waiting') {
+      // 가상계좌: 계좌만 발급됨. 입금하면 결제 완료
+      try { var keys2 = JSON.parse(sessionStorage.getItem('ps_paid_cart') || '[]'); if (keys2.length) PS.cart.removeMany(keys2); sessionStorage.removeItem('ps_paid_cart'); } catch (e) {}
+      show(true, '입금할 계좌가 나왔어요', '아래 계좌로 기한 안에 결제 금액을 보내 주세요. 입금이 확인되면 판매자에게 주문이 전달돼요.', PS.vbankHtml(o));
     } else if (o && o.status === 'pending') {
       show(false, '결제를 확인하고 있어요', '잠시 후 구매내역에서 확인해 주세요.');
     } else {

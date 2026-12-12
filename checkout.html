@@ -82,6 +82,12 @@
   var manage = false;      // 주소 관리(삭제) 모드
   var editing = null;      // 고치는 주소
   var payMethod = 'CARD';
+  // 가상계좌: 입금 뒤 취소·환불할 때 돌려받을 구매자 계좌 (나이스페이 은행코드)
+  var REFUND_BANKS = [['004', '국민은행'], ['088', '신한은행'], ['020', '우리은행'], ['081', '하나은행'], ['011', '농협은행'], ['003', '기업은행'],
+    ['090', '카카오뱅크'], ['089', '케이뱅크'], ['071', '우체국'], ['023', 'SC제일은행'], ['027', '씨티은행'], ['031', '대구은행'], ['032', '부산은행'],
+    ['034', '광주은행'], ['035', '제주은행'], ['037', '전북은행'], ['039', '경남은행'], ['045', '새마을금고'], ['048', '신협'], ['007', '수협'], ['002', '산업은행']];
+  var refund = { bank: '', no: '', holder: '' };
+  var VBANK_HOURS = 24; // 입금 기한
   function optName(l) { return l.opt == null ? '' : PS.options(l.p)[l.opt].name; }
   function backUrl() { return sellerId ? '/cart' : productId ? PS.productUrl(productId) : '/'; }
 
@@ -292,6 +298,14 @@
       '<section class="card2"><h3>결제수단</h3>' +
         '<button class="pm' + (payMethod === 'CARD' ? ' on' : '') + '" data-m="CARD"><span class="radio"></span><span>카드 · 간편결제<span class="toss">나이스페이먼츠</span><small>신용·체크카드, 네이버페이, 카카오페이 등</small></span></button>' +
         '<button class="pm' + (payMethod === 'TRANSFER' ? ' on' : '') + '" data-m="TRANSFER"><span class="radio"></span><span>계좌이체<small>내 은행 계좌에서 바로 보내요</small></span></button>' +
+        '<button class="pm' + (payMethod === 'VBANK' ? ' on' : '') + '" data-m="VBANK"><span class="radio"></span><span>가상계좌 (무통장 입금)<small>입금할 계좌를 받아 ' + VBANK_HOURS + '시간 안에 보내요</small></span></button>' +
+        (payMethod === 'VBANK' ? '<div class="refund-acct">' +
+          '<p class="ohint" style="margin:12px 0 8px">입금한 뒤 주문이 취소되면 돈을 돌려받을 <b>내 계좌</b>를 적어 주세요. 판매자에게는 보이지 않아요.</p>' +
+          '<label class="field"><span>은행</span><select class="input" id="rfBank"><option value="">은행을 골라 주세요</option>' +
+            REFUND_BANKS.map(function (b) { return '<option value="' + b[0] + '"' + (refund.bank === b[0] ? ' selected' : '') + '>' + b[1] + '</option>'; }).join('') + '</select></label>' +
+          '<label class="field"><span>계좌번호</span><input class="input" id="rfNo" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="숫자만 입력" value="' + PS.esc(refund.no) + '"></label>' +
+          '<label class="field"><span>예금주</span><input class="input" id="rfHolder" maxlength="10" autocomplete="off" placeholder="통장에 적힌 이름" value="' + PS.esc(refund.holder) + '"></label>' +
+          '<p class="ohint">계좌가 발급되면 ' + VBANK_HOURS + '시간 안에 결제 금액을 정확히 보내 주세요. 기한이 지나면 주문이 자동으로 취소돼요.</p></div>' : '') +
       '</section>' +
       '<section class="card2"><h3>결제 금액</h3>' +
         '<div class="rowp"><span>물품 금액</span><span>' + g.sub.toLocaleString('ko-KR') + '원</span></div>' +
@@ -304,6 +318,11 @@
     $('main').querySelectorAll('.pm').forEach(function (b) {
       b.addEventListener('click', function () { payMethod = b.dataset.m; render(); });
     });
+    if (payMethod === 'VBANK') {
+      $('rfBank').addEventListener('change', function () { refund.bank = this.value; });
+      $('rfNo').addEventListener('input', function () { refund.no = this.value; });
+      $('rfHolder').addEventListener('input', function () { refund.holder = this.value; });
+    }
     $('nextBtn').textContent = total.toLocaleString('ko-KR') + '원 결제하기';
     $('nextBtn').onclick = pay;
     $('nextBtn').disabled = false;
@@ -328,6 +347,13 @@
     // 나이스페이먼츠 키를 넣기 전에는 주문을 만들지 않고 안내만
     if (!PS.NICEPAY_CLIENT_ID) { PS.toast('결제는 곧 열려요! 지금은 문의하기로 판매자와 이야기해 주세요'); return; }
     var btn = $('nextBtn');
+    var vbank = payMethod === 'VBANK';
+    var rfNo = refund.no.replace(/\D/g, ''), rfHolder = refund.holder.trim();
+    if (vbank) {
+      if (!refund.bank) { PS.toast('환불받을 은행을 골라 주세요'); return; }
+      if (!/^[0-9]{6,16}$/.test(rfNo)) { PS.toast('환불받을 계좌번호를 숫자로 적어 주세요'); return; }
+      if (!rfHolder) { PS.toast('예금주 이름을 적어 주세요'); return; }
+    }
     btn.disabled = true;
     try {
       await loadNice();
@@ -338,6 +364,13 @@
       if (r.error || !r.data || !r.data[0]) throw r.error || new Error('no order');
       var o = r.data[0];
       var a = selected();
+      // 가상계좌: 결제창을 열기 전에 환불계좌를 주문에 붙여 둠 (구매자 본인만 볼 수 있음)
+      if (vbank) {
+        var om = await sb.from('market_orders').select('id').eq('order_no', o.order_no).maybeSingle();
+        if (om.error || !om.data) throw om.error || new Error('no order');
+        var ra = await sb.from('order_refund_accounts').insert({ order_id: om.data.id, bank_code: refund.bank, account_no: rfNo, holder: rfHolder });
+        if (ra.error) throw ra.error;
+      }
       // 결제 뒤 돌아올 화면 (nicepay-return 이 그대로 붙여 줌. 큰따옴표 금지)
       var back = sellerId ? 'seller=' + sellerId : 'pid=' + lines[0].p.id;
       // 결제가 끝나면 장바구니에서 뺄 물건
@@ -345,7 +378,7 @@
       // 인증이 끝나면 나이스페이먼츠가 returnUrl 로 form POST → 서버에서 금액·서명 확인 후 승인 → /pay-success
       window.AUTHNICE.requestPay({
         clientId: PS.NICEPAY_CLIENT_ID,
-        method: payMethod === 'TRANSFER' ? 'bank' : 'cardAndEasyPay',
+        method: payMethod === 'TRANSFER' ? 'bank' : vbank ? 'vbank' : 'cardAndEasyPay',
         orderId: o.order_no,
         amount: o.total_amount, // 서버가 계산한 금액
         goodsName: String(o.order_name || '판다산다 주문').replace(/["¦]/g, '-').slice(0, 40),
@@ -353,6 +386,8 @@
         buyerTel: a.phone.replace(/\D/g, ''),
         mallReserved: back,
         returnUrl: PS.FUNCTIONS_URL + '/nicepay-return',
+        vbankHolder: vbank ? '판다산다' : undefined,      // 입금할 계좌에 보이는 이름
+        vbankValidHours: vbank ? VBANK_HOURS : undefined, // 입금 기한 (시간)
         fnError: function (result) {
           btn.disabled = false;
           var m = String((result && result.errorMsg) || '');
