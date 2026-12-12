@@ -1,6 +1,7 @@
 // 나이스페이먼츠 결제창(Server 승인) returnUrl
 //   결제창에서 인증이 끝나면 브라우저가 이 주소로 form POST 를 보낸다 (로그인 토큰 없음 → verify_jwt 끔).
 //   주문·금액·서명을 확인한 뒤 승인 API 를 부르고, 결과 화면(/pay-success 또는 /pay-fail)으로 돌려보낸다.
+//   가상계좌는 승인 때 계좌만 발급되므로 주문을 '입금 대기'(waiting)로 두고, 입금은 nicepay-webhook 이 처리한다.
 // 필요한 비밀값: NICEPAY_CLIENT_ID, NICEPAY_SECRET_KEY (나이스페이먼츠 가맹점 관리자 > 개발정보)
 //   clientId 가 S 로 시작하면 샌드박스(sandbox-api), 아니면 운영(api) 서버로 승인한다.
 // 선택: SITE_URL (기본 https://www.pandasanda.com)
@@ -59,7 +60,7 @@ Deno.serve(async (req) => {
   const { data: order } = await admin.from("market_orders")
     .select("id,seller_id,total_amount,status").eq("order_no", orderId).maybeSingle();
   if (!order) return fail("ORDER_NOT_FOUND");
-  if (order.status === "paid") return go("/pay-success?orderId=" + encodeURIComponent(orderId) + back);
+  if (order.status === "paid" || order.status === "waiting") return go("/pay-success?orderId=" + encodeURIComponent(orderId) + back);
   if (order.status !== "pending") return fail("ORDER_CLOSED", "이미 끝난 주문이에요");
   // 주문 금액과 다르면 승인하지 않음 (금액 위변조 방지)
   if (order.total_amount !== amount) return fail("AMOUNT_MISMATCH");
@@ -91,6 +92,19 @@ Deno.serve(async (req) => {
     }).catch((e2) => console.error("nicepay netcancel", orderId, e2));
     await admin.from("market_orders").update({ status: "failed" }).eq("id", order.id).eq("status", "pending");
     return fail("APPROVE_TIMEOUT", "결제 확인이 늦어져 취소했어요. 다시 시도해 주세요");
+  }
+
+  // 가상계좌: 승인하면 계좌만 발급되고(status ready) 돈은 나중에 들어옴 → '입금 대기'로 두고 웹훅(nicepay-webhook)이 입금을 처리
+  if (pay.resultCode === "0000" && pay.status === "ready" && pay.payMethod === "vbank" && pay.vbank &&
+      Number(pay.amount) === amount && pay.orderId === orderId) {
+    const vb = pay.vbank;
+    const { error } = await admin.from("market_orders").update({
+      status: "waiting", payment_key: tid, payment_method: "vbank",
+      vbank_code: String(vb.vbankCode || ""), vbank_name: String(vb.vbankName || ""), vbank_number: String(vb.vbankNumber || ""),
+      vbank_holder: String(vb.vbankHolder || ""), vbank_due: vb.vbankExpDate ? new Date(vb.vbankExpDate).toISOString() : null,
+    }).eq("id", order.id).eq("status", "pending");
+    if (error) console.error("nicepay vbank save", orderId, tid, error.message);
+    return go("/pay-success?orderId=" + encodeURIComponent(orderId) + back);
   }
 
   if (pay.resultCode !== "0000" || pay.status !== "paid" || Number(pay.amount) !== amount || pay.orderId !== orderId) {

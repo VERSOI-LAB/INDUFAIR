@@ -42,9 +42,9 @@ Deno.serve(async (req) => {
   // 확인용으로 생긴 세션은 바로 닫음
   await admin.auth.admin.signOut(signed.session.access_token, "local").catch(() => {});
 
-  // 끝나지 않은 거래: 결제됐는데 구매자가 아직 수령 완료를 안 했거나, 판매자 정산이 남은 주문
+  // 끝나지 않은 거래: 결제됐는데 구매자가 아직 구매 확정을 안 했거나(가상계좌 입금 대기 포함), 판매자 정산이 남은 주문
   const { data: orders, error: oErr } = await admin.from("market_orders")
-    .select("id,buyer_id,seller_id,received_at").eq("status", "paid").or(`buyer_id.eq.${uid},seller_id.eq.${uid}`);
+    .select("id,buyer_id,seller_id,received_at").in("status", ["paid", "waiting"]).or(`buyer_id.eq.${uid},seller_id.eq.${uid}`);
   if (oErr) { console.error("orders", oErr); return json({ code: "failed" }, 500); }
   if ((orders || []).some((o) => !o.received_at)) return json({ code: "orders_in_progress" }, 409);
   const { data: pending, error: sErr } = await admin.from("order_settlements")
@@ -62,6 +62,7 @@ Deno.serve(async (req) => {
     ["payout", admin.from("seller_payout_accounts").delete().eq("profile_id", uid)],
     ["verification", admin.from("business_verifications").delete().eq("profile_id", uid)],
     ["addresses", admin.from("addresses").delete().eq("profile_id", uid)],
+    ["refund_accounts", admin.from("order_refund_accounts").delete().eq("buyer_id", uid)],
     ["favorites", admin.from("favorites").delete().eq("profile_id", uid)],
     ["business_likes", admin.from("business_likes").delete().eq("profile_id", uid)],
     ["keyword_alerts", admin.from("keyword_alerts").delete().eq("profile_id", uid)],

@@ -276,6 +276,11 @@ p{margin:0;}
 /* 주문 발송·취소 입력 창 */
 .osheet h3{font-size:19px;font-weight:800;padding:4px 0 0;}
 .osheet .ohint{font-size:14px;color:var(--sub);margin-top:8px;line-height:1.5;}
+.refund-acct{margin-top:8px;padding:12px 14px;border-radius:12px;background:var(--bg);}
+.refund-acct .ohint{font-size:14px;color:var(--sub);margin-top:8px;line-height:1.5;}
+.refund-acct .field{margin-top:10px;}
+.vbank-box{margin-top:12px;padding:14px 16px;border-radius:12px;background:#EAF2FE;line-height:1.7;font-size:15px;}
+.vbank-box b{font-size:17px;}
 .osheet select.input{appearance:auto;}
 
 /* 회색 바탕 위 흰 카드 메뉴 (마이페이지 등) */

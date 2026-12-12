@@ -1,6 +1,7 @@
 // 주문 취소 (전액 환불): 나이스페이먼츠 결제 취소 후 주문을 '취소됨'으로
 //   구매자: 판매자가 발송하기 전에만 바로 취소 (발송 뒤에는 request_order_cancel 로 요청)
 //   판매자: 결제된 주문은 언제든 취소 가능. 사유 필수 (구매자의 취소·반품 요청에 동의하는 경우는 그 사유를 그대로 씀)
+//   가상계좌: 입금 전(waiting)은 구매자가 바로 취소(계좌 발급 취소), 입금 뒤에는 구매자 환불계좌(order_refund_accounts)로 환불
 // 필요한 비밀값: NICEPAY_CLIENT_ID, NICEPAY_SECRET_KEY (S 로 시작하는 clientId 는 샌드박스)
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -34,10 +35,31 @@ Deno.serve(async (req) => {
   if (!orderId) return json({ code: "bad_request" }, 400);
 
   const { data: o } = await admin.from("market_orders")
-    .select("id,order_no,buyer_id,seller_id,status,payment_key,shipped_at,cancel_request_status,cancel_request_reason,return_status,return_reason")
+    .select("id,order_no,buyer_id,seller_id,status,payment_key,payment_method,shipped_at,cancel_request_status,cancel_request_reason,return_status,return_reason")
     .eq("id", orderId).maybeSingle();
   if (!o || (o.buyer_id !== user.id && o.seller_id !== user.id)) return json({ code: "order_not_found" }, 404);
   if (o.status === "canceled") return json({ ok: true, already: true });
+
+  const api = clientId.startsWith("S") ? "https://sandbox-api.nicepay.co.kr" : "https://api.nicepay.co.kr";
+  const auth = "Basic " + btoa(clientId + ":" + secret);
+
+  // 가상계좌 입금 전: 구매자만 취소. 발급한 계좌를 없앰 (돈이 들어오지 않았으니 환불 없음)
+  if (o.status === "waiting") {
+    if (o.buyer_id !== user.id || !o.payment_key) return json({ code: "not_paid" }, 409);
+    const r0 = await fetch(api + "/v1/payments/" + encodeURIComponent(o.payment_key) + "/cancel", {
+      method: "POST", headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: (reason || "입금 전 주문 취소").slice(0, 100), orderId: o.order_no }),
+    });
+    const p0 = await r0.json().catch(() => ({}));
+    if (p0?.resultCode !== "0000" && p0?.status !== "cancelled") {
+      console.error("nicepay vbank cancel", r0.status, p0?.resultCode, p0?.resultMsg);
+      return json({ code: "cancel_failed", message: p0?.resultMsg || null }, 400);
+    }
+    await admin.from("market_orders").update({
+      status: "canceled", canceled_at: new Date().toISOString(), canceled_by: "buyer", cancel_reason: reason || "입금 전 주문 취소",
+    }).eq("id", o.id).eq("status", "waiting");
+    return json({ ok: true, by: "buyer" });
+  }
   if (o.status !== "paid" || !o.payment_key) return json({ code: "not_paid" }, 409);
 
   // 이미 판매자에게 정산된 주문은 여기서 취소할 수 없음 (돈이 이미 나감)
@@ -56,11 +78,17 @@ Deno.serve(async (req) => {
   if (!reason) return json({ code: "reason_required" }, 400);
 
   // 전액 환불 (payment_key 에 나이스페이먼츠 tid 를 저장해 둠)
-  const api = clientId.startsWith("S") ? "https://sandbox-api.nicepay.co.kr" : "https://api.nicepay.co.kr";
+  const body: Record<string, string> = { reason: reason.slice(0, 100), orderId: o.order_no };
+  // 가상계좌로 입금된 돈은 구매자가 주문할 때 적은 환불계좌로 돌려줌 (영업일 다음 날 17시 기준 처리)
+  if (o.payment_method === "vbank") {
+    const { data: ra } = await admin.from("order_refund_accounts").select("bank_code,account_no,holder").eq("order_id", o.id).maybeSingle();
+    if (!ra) return json({ code: "refund_account_required" }, 409);
+    body.refundAccount = ra.account_no; body.refundBankCode = ra.bank_code; body.refundHolder = ra.holder;
+  }
   const res = await fetch(api + "/v1/payments/" + encodeURIComponent(o.payment_key) + "/cancel", {
     method: "POST",
-    headers: { Authorization: "Basic " + btoa(clientId + ":" + secret), "Content-Type": "application/json" },
-    body: JSON.stringify({ reason: reason.slice(0, 100), orderId: o.order_no }),
+    headers: { Authorization: auth, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
   });
   const pay = await res.json().catch(() => ({}));
   // 이미 취소된 결제를 다시 취소하면 실패로 오므로, 결제 상태가 cancelled 면 성공으로 봄
