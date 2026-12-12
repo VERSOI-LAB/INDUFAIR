@@ -3,6 +3,7 @@
 //   주문·금액·서명을 확인한 뒤 승인 API 를 부르고, 결과 화면(/pay-success 또는 /pay-fail)으로 돌려보낸다.
 //   가상계좌는 승인 때 계좌만 발급되므로 주문을 '입금 대기'(waiting)로 두고, 입금은 nicepay-webhook 이 처리한다.
 //   개인(비사업자) 판매자의 물건은 가상계좌로만 결제한다 (다른 결제수단이면 승인하지 않음).
+//   설비 처분 매입 거래(rfq_deal_id)도 같은 규칙이다.
 // 필요한 비밀값: NICEPAY_CLIENT_ID, NICEPAY_SECRET_KEY (나이스페이먼츠 가맹점 관리자 > 개발정보)
 //   clientId 가 S 로 시작하면 샌드박스(sandbox-api), 아니면 운영(api) 서버로 승인한다.
 // 선택: SITE_URL (기본 https://www.pandasanda.com)
@@ -16,9 +17,9 @@ async function sha256hex(s: string) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// mallReserved 에는 결제 전 화면으로 돌아갈 정보만 담는다: "seller=<id>" 또는 "pid=<id>"
+// mallReserved 에는 결제 전 화면으로 돌아갈 정보만 담는다: "seller=<id>", "pid=<id>" 또는 "deal=<id>"
 function backQuery(mallReserved: string) {
-  const m = /^(seller|pid)=([0-9a-f-]{36})$/i.exec(mallReserved || "");
+  const m = /^(seller|pid|deal)=([0-9a-f-]{36})$/i.exec(mallReserved || "");
   return m ? "&" + m[1] + "=" + encodeURIComponent(m[2]) : "";
 }
 

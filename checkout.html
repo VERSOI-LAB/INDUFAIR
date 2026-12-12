@@ -78,6 +78,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var productId = PS.param('id');      // 바로 구매: 물건 하나
   var sellerId = PS.param('seller');   // 장바구니: 이 판매자 물건 묶음
+  var dealId = PS.param('deal');       // 설비 처분 매입 거래 (rfq_deals): 금액은 처분하는 분이 정함
+  var deal = null;
   var lines = [];                      // [{ p, opt, qty, price, fee }]
   var freeMin = 0;
   var addresses = [];
@@ -97,7 +99,7 @@
   // 판매자 종류: 사업자(인증 완료)는 모든 결제수단, 개인은 가상계좌만 + 거래수수료 1,000원(판매자 부담)
   var sellerBiz = true;
   function optName(l) { return l.opt == null ? '' : PS.options(l.p)[l.opt].name; }
-  function backUrl() { return sellerId ? '/cart' : productId ? PS.productUrl(productId) : '/'; }
+  function backUrl() { return deal ? '/rfq/' + deal.rfq_id : dealId ? '/purchases' : sellerId ? '/cart' : productId ? PS.productUrl(productId) : '/'; }
 
   function go(v) { view = v; render(); window.scrollTo(0, 0); }
 
@@ -111,6 +113,7 @@
   async function init() {
     var user = await PS.ready;
     if (!user) { location.href = '/login?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    if (dealId) return initDeal();
     var cols = 'id,title,price,status,seller_profile_id,options,shipping_fee,product_images(url,sort_order)';
     var want = [];
     if (sellerId) want = PS.cart.items();
@@ -148,6 +151,27 @@
     go(addresses.length ? 'list' : 'form');
   }
 
+  // 설비 처분 매입 거래: 배송비 없음. 결제수단은 일반 주문과 같은 규칙 (개인 판매자면 가상계좌만)
+  async function initDeal() {
+    var r = await sb.rpc('rfq_deal_view', { p_deal: dealId });
+    deal = r.data;
+    if (r.error || !deal) return fail('거래 요청을 찾을 수 없어요');
+    if (deal.role !== 'buyer') return fail('매입하는 업체만 결제할 수 있어요');
+    if (deal.status === 'paid') return fail('이미 결제한 거래예요');
+    if (deal.status !== 'offered') return fail('취소된 거래 요청이에요. 올린 분과 채팅으로 이야기해 주세요');
+    lines = [{ p: { id: null, title: '[설비 매입] ' + deal.title, product_images: deal.photo ? [{ url: deal.photo, sort_order: 0 }] : [] }, opt: null, qty: 1, price: deal.amount, fee: 0 }];
+    if (!(await PS.canPay(deal.seller_id))) return fail('지금은 이 판매자와 안전결제를 할 수 없어요. 올린 분과 채팅으로 이야기해 주세요');
+    var bz = await sb.rpc('seller_is_business', { p_seller: deal.seller_id });
+    sellerBiz = bz.data === true;
+    if (!sellerBiz) {
+      if (!VBANK_ON) return fail('개인 판매자와의 거래는 가상계좌로만 안전결제할 수 있어요. 가상계좌 결제를 준비하고 있으니 조금만 기다려 주세요');
+      payMethod = 'VBANK';
+    }
+    freeMin = 0;
+    await loadAddresses();
+    go(addresses.length ? 'list' : 'form');
+  }
+
   function fail(msg) {
     $('main').innerHTML = '<div class="empty">' + PS.sticker('sorry', 120) + '<b>' + PS.esc(msg) + '</b><div style="margin-top:20px"><a class="btn" href="' + backUrl() + '">돌아가기</a></div></div>';
     $('foot').hidden = true;
@@ -176,7 +200,8 @@
   // ---------- 1) 배송지 고르기 ----------
   function renderList() {
     $('main').innerHTML =
-      '<div class="head"><h2>배송받을 주소를 선택해 주세요</h2><p>결제한 돈은 물건을 받은 뒤 판매자에게 전달돼요.</p></div>' +
+      (deal ? '<div class="head"><h2>연락받을 주소를 선택해 주세요</h2><p>설비를 넘겨받을 곳과 연락처로 써요. 결제한 돈은 넘겨받은 뒤 판매자에게 전달돼요.</p></div>'
+        : '<div class="head"><h2>배송받을 주소를 선택해 주세요</h2><p>결제한 돈은 물건을 받은 뒤 판매자에게 전달돼요.</p></div>') +
       addresses.map(function (a) {
         return '<button class="addr' + (a.id === selectedId ? ' on' : '') + '" data-id="' + a.id + '">' +
           '<span class="tx">' + (a.is_default ? '<span class="tag">기본주소</span><br>' : '') + PS.esc(addrText(a)) +
@@ -294,14 +319,14 @@
   function renderPay() {
     var a = selected();
     if (!a) return go('list');
-    var g = PS.groupShip(lines, freeMin);   // 서버(create_market_order_cart)도 같은 규칙으로 계산
+    var g = deal ? { sub: deal.amount, fee: 0 } : PS.groupShip(lines, freeMin);   // 서버(create_market_order_cart / create_rfq_order)도 같은 규칙으로 계산
     var fee = g.fee, total = g.sub + g.fee;
     $('main').innerHTML =
       (PS.isTestPay() ? '<div class="test-note">지금은 결제 시험 기간이에요. 실제로 돈이 빠져나가지 않고, 물건도 발송되지 않아요.</div>' : '') +
       '<section class="card2"><h3>배송지<button id="chgAddr">변경</button></h3>' +
         '<div style="font-size:16px;line-height:1.5">' + PS.esc(addrText(a)) + '</div>' +
         '<div style="font-size:14px;color:var(--hint);margin-top:4px">' + PS.esc(a.recipient) + ' ' + PS.esc(a.phone) + '</div></section>' +
-      '<section class="card2"><h3>주문 물건 ' + lines.length + '개</h3>' + lines.map(function (l, i) {
+      '<section class="card2"><h3>' + (deal ? '매입 거래' : '주문 물건 ' + lines.length + '개') + '</h3>' + lines.map(function (l, i) {
         var img = PS.firstImage(l.p), t = PS.splitTitle(l.p.title);
         return '<div class="item"' + (i ? ' style="margin-top:12px"' : '') + '>' + (img ? '<img src="' + PS.esc(img) + '" alt="">' : '<div class="noimg"></div>') +
           '<div style="min-width:0"><div class="nm">' + PS.esc(t.name) +
@@ -326,7 +351,10 @@
         '<div class="rowp"><span>배송비' + (freeMin > 0 ? ' <small>(' + PS.won(freeMin) + ' 이상 무료)</small>' : '') + '</span><span>' + (fee ? fee.toLocaleString('ko-KR') + '원' : '무료') + '</span></div>' +
         '<div class="rowp total"><span>최종 결제 금액</span><span>' + total.toLocaleString('ko-KR') + '원</span></div>' +
       '</section>' +
-      (sellerBiz ? '' : '<section class="card2 feebox"><h3>거래수수료 안내</h3>' +
+      (deal ? '<section class="card2 feebox"><h3>매입 거래 안내</h3>' +
+        '<p>' + PS.esc(deal.seller_name || '올린 분') + '님이 정한 금액이에요.' + (deal.note ? ' “' + PS.esc(deal.note) + '”' : '') + ' 매입하는 쪽에 붙는 수수료는 없어요.</p>' +
+        '<p>결제한 돈은 판다산다가 보관하고, 설비를 넘겨받은 뒤 구매 확정하면 판매자에게 전달돼요. 중개 수수료 5%는 판매자가 내요.</p></section>' : '') +
+      (sellerBiz || deal ? '' : '<section class="card2 feebox"><h3>거래수수료 안내</h3>' +
         '<p>개인 판매자와의 안전결제에는 <b>거래수수료 ' + PS.INDIVIDUAL_FEE.toLocaleString('ko-KR') + '원</b>이 발생해요. 수수료는 판매자가 내며, 결제 금액에는 더해지지 않아요.</p>' +
         '<p>채팅으로 직접 거래하면 수수료는 없지만, 돈을 먼저 보냈다가 물건을 받지 못하는 사기를 막아 주지 못해요. 안전결제는 구매 확정할 때까지 판다산다가 결제 금액을 보관해요.</p></section>') +
       PS.policyHtml(true) +
@@ -374,10 +402,12 @@
     btn.disabled = true;
     try {
       await loadNice();
-      var r = await sb.rpc('create_market_order_cart', {
-        p_items: lines.map(function (l) { return { product_id: l.p.id, option: l.opt, qty: l.qty }; }),
-        p_address_id: selectedId
-      });
+      var r = deal
+        ? await sb.rpc('create_rfq_order', { p_deal: deal.id, p_address_id: selectedId })
+        : await sb.rpc('create_market_order_cart', {
+          p_items: lines.map(function (l) { return { product_id: l.p.id, option: l.opt, qty: l.qty }; }),
+          p_address_id: selectedId
+        });
       if (r.error || !r.data || !r.data[0]) throw r.error || new Error('no order');
       var o = r.data[0];
       var a = selected();
@@ -389,7 +419,7 @@
         if (ra.error) throw ra.error;
       }
       // 결제 뒤 돌아올 화면 (nicepay-return 이 그대로 붙여 줌. 큰따옴표 금지)
-      var back = sellerId ? 'seller=' + sellerId : 'pid=' + lines[0].p.id;
+      var back = deal ? 'deal=' + deal.id : sellerId ? 'seller=' + sellerId : 'pid=' + lines[0].p.id;
       // 결제가 끝나면 장바구니에서 뺄 물건
       try { sessionStorage.setItem('ps_paid_cart', JSON.stringify(sellerId ? lines.map(function (l) { return l.p.id + '|' + l.opt; }) : [])); } catch (e) {}
       // 인증이 끝나면 나이스페이먼츠가 returnUrl 로 form POST → 서버에서 금액·서명 확인 후 승인 → /pay-success
@@ -420,6 +450,7 @@
       btn.disabled = false;
       var msg = String((e && e.message) || '');
       if (/not for sale/.test(msg)) PS.toast('방금 다른 분이 먼저 구매했어요');
+      else if (/deal closed|deal not found/.test(msg)) PS.toast('취소되었거나 이미 끝난 거래 요청이에요');
       else if (e && e.code === 'USER_CANCEL') PS.toast('결제를 취소했어요');
       else PS.toast('결제를 시작하지 못했어요. 다시 해 주세요');
     }

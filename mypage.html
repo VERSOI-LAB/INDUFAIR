@@ -73,6 +73,7 @@
       '</div>' +
 
       '<div id="payoutNeed"></div>' +
+      '<div id="bizRfq"></div>' +
       '<section class="mcard" style="display:flex;align-items:center;gap:12px;padding:18px 20px">' +
         '<div style="flex:1;min-width:0"><b style="display:block;font-size:17px;font-weight:800">친구초대 EVENT!</b>' +
         '<span style="font-size:14px;color:var(--sub);line-height:1.5;display:block" id="inviteN">친구가 가입하면<br><b style="color:var(--text)">내 업체가 7일 동안<br>맨 위</b>에 보여요</span></div>' +
@@ -85,10 +86,9 @@
       '<section class="mcard"><h3>나의 거래</h3>' +
         row('/sales', 'receipt', '판매관리') +
         row('/purchases', 'bag', '구매내역') +
-        row('/rfq?mine=1', 'search', '구해요 · 받은 견적') +
+        row('/rfq?mine=1', 'search', '구해요 · 설비 처분 · 받은 제안') +
         row('/price', 'scan', '내 물건 가격 찾기') +
         row('/my-biz', 'receipt', '업체 소개 관리') +
-        row('/pricing', 'receipt', '업체 유료 서비스 안내 (플랜·견적권·매입 제안권)') +
         (PS.SAFE_PAY ? row('/pay-seller', 'receipt', '안전결제 판매자', '<span style="margin-left:auto;font-size:14px;color:var(--sub)" id="payState"></span>') : '') +
         row('/shipping', 'bag', '배송비 설정') +
       '</section>' +
@@ -108,6 +108,7 @@
     loadKeywordBadge();
     if (PS.SAFE_PAY) loadPaySeller();
     loadStoryAdmin();
+    PS.bizRfqCard(document.getElementById('bizRfq'));
     loadInvite();
     loadBlocks();
   });
