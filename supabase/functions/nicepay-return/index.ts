@@ -2,6 +2,7 @@
 //   결제창에서 인증이 끝나면 브라우저가 이 주소로 form POST 를 보낸다 (로그인 토큰 없음 → verify_jwt 끔).
 //   주문·금액·서명을 확인한 뒤 승인 API 를 부르고, 결과 화면(/pay-success 또는 /pay-fail)으로 돌려보낸다.
 //   가상계좌는 승인 때 계좌만 발급되므로 주문을 '입금 대기'(waiting)로 두고, 입금은 nicepay-webhook 이 처리한다.
+//   개인(비사업자) 판매자의 물건은 가상계좌로만 결제한다 (다른 결제수단이면 승인하지 않음).
 // 필요한 비밀값: NICEPAY_CLIENT_ID, NICEPAY_SECRET_KEY (나이스페이먼츠 가맹점 관리자 > 개발정보)
 //   clientId 가 S 로 시작하면 샌드박스(sandbox-api), 아니면 운영(api) 서버로 승인한다.
 // 선택: SITE_URL (기본 https://www.pandasanda.com)
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: order } = await admin.from("market_orders")
-    .select("id,seller_id,total_amount,status").eq("order_no", orderId).maybeSingle();
+    .select("id,seller_id,total_amount,status,seller_business").eq("order_no", orderId).maybeSingle();
   if (!order) return fail("ORDER_NOT_FOUND");
   if (order.status === "paid" || order.status === "waiting") return go("/pay-success?orderId=" + encodeURIComponent(orderId) + back);
   if (order.status !== "pending") return fail("ORDER_CLOSED", "이미 끝난 주문이에요");
@@ -69,6 +70,17 @@ Deno.serve(async (req) => {
   if (payErr || payable !== true) {
     await admin.from("market_orders").update({ status: "failed" }).eq("id", order.id).eq("status", "pending");
     return fail("seller_not_payable", "지금은 안전결제를 할 수 없는 판매자예요. 돈은 빠져나가지 않았어요");
+  }
+
+  // 개인 판매자 물건은 가상계좌만: tid 의 11~12번째 자리가 결제수단 (01 카드, 02 계좌이체, 03 가상계좌 …)
+  let individual = order.seller_business === false;
+  if (order.seller_business == null) {
+    const { data: biz } = await admin.rpc("seller_is_business", { p_seller: order.seller_id });
+    individual = biz !== true;
+  }
+  if (individual && tid.slice(10, 12) !== "03") {
+    await admin.from("market_orders").update({ status: "failed" }).eq("id", order.id).eq("status", "pending");
+    return fail("VBANK_ONLY", "개인 판매자의 물건은 가상계좌로만 결제할 수 있어요. 돈은 빠져나가지 않았어요");
   }
 
   const api = clientId.startsWith("S") ? "https://sandbox-api.nicepay.co.kr" : "https://api.nicepay.co.kr";
@@ -105,6 +117,18 @@ Deno.serve(async (req) => {
     }).eq("id", order.id).eq("status", "pending");
     if (error) console.error("nicepay vbank save", orderId, tid, error.message);
     return go("/pay-success?orderId=" + encodeURIComponent(orderId) + back);
+  }
+
+  // 혹시 개인 판매자 물건이 가상계좌가 아닌 결제수단으로 승인됐으면 바로 취소
+  if (individual && pay.resultCode === "0000" && pay.status === "paid") {
+    console.error("nicepay individual non-vbank", orderId, tid, pay.payMethod);
+    await fetch(api + "/v1/payments/" + encodeURIComponent(tid) + "/cancel", {
+      method: "POST",
+      headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "개인 판매자 물건은 가상계좌로만 결제", orderId }),
+    }).catch((e) => console.error("nicepay cancel", orderId, e));
+    await admin.from("market_orders").update({ status: "failed" }).eq("id", order.id).eq("status", "pending");
+    return fail("VBANK_ONLY", "개인 판매자의 물건은 가상계좌로만 결제할 수 있어요. 결제는 바로 취소했어요");
   }
 
   if (pay.resultCode !== "0000" || pay.status !== "paid" || Number(pay.amount) !== amount || pay.orderId !== orderId) {

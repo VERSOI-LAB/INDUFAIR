@@ -30,6 +30,10 @@
   .card2{background:var(--surface);border-radius:18px;padding:20px;margin-bottom:12px;}
   .card2 h3{font-size:17px;font-weight:800;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;}
   .card2 h3 button{font-size:14px;font-weight:600;color:var(--sub);}
+  .card2.feebox{background:#FFF8E6;}
+  .card2.feebox h3{margin-bottom:4px;}
+  .card2.feebox p{font-size:15px;line-height:1.6;margin-top:6px;}
+  .card2.feebox p+p{color:var(--sub);font-size:14px;}
   .item{display:flex;gap:14px;align-items:center;}
   .item img,.item .noimg{width:64px;height:64px;border-radius:12px;object-fit:cover;background:#F2F2F2;flex-shrink:0;}
   .item .nm{font-size:15px;line-height:1.4;}
@@ -90,6 +94,8 @@
   var VBANK_HOURS = 24; // 입금 기한
   // 나이스페이 가맹점 계약에서 아직 켜지지 않은 결제수단은 숨김 (켜지면 true 로. 꺼진 채 열면 결제창이 W004 오류)
   var BANK_ON = false, VBANK_ON = false;
+  // 판매자 종류: 사업자(인증 완료)는 모든 결제수단, 개인은 가상계좌만 + 거래수수료 1,000원(판매자 부담)
+  var sellerBiz = true;
   function optName(l) { return l.opt == null ? '' : PS.options(l.p)[l.opt].name; }
   function backUrl() { return sellerId ? '/cart' : productId ? PS.productUrl(productId) : '/'; }
 
@@ -131,6 +137,12 @@
     if (!lines.length) return fail('주문할 수 있는 물건이 없어요');
     var sid = lines[0].p.seller_profile_id;
     if (!(await PS.canPay(sid))) return fail('지금은 이 판매자의 물건을 결제할 수 없어요. 판매자와 채팅으로 거래해 주세요');
+    var bz = await sb.rpc('seller_is_business', { p_seller: sid });
+    sellerBiz = bz.data === true;
+    if (!sellerBiz) {
+      if (!VBANK_ON) return fail('개인 판매자의 물건은 가상계좌로만 안전결제할 수 있어요. 가상계좌 결제를 준비하고 있으니 조금만 기다려 주세요');
+      payMethod = 'VBANK';
+    }
     freeMin = (await PS.freeShipMins([sid]))[sid] || 0;
     await loadAddresses();
     go(addresses.length ? 'list' : 'form');
@@ -298,8 +310,8 @@
           '<div class="pr">' + (l.price * l.qty).toLocaleString('ko-KR') + '원 <small style="font-size:13px;font-weight:600;color:var(--hint)">' + l.qty + '개</small></div></div></div>';
       }).join('') + '</section>' +
       '<section class="card2"><h3>결제수단</h3>' +
-        '<button class="pm' + (payMethod === 'CARD' ? ' on' : '') + '" data-m="CARD"><span class="radio"></span><span>카드 · 간편결제<span class="toss">나이스페이먼츠</span><small>신용·체크카드, 네이버페이, 카카오페이 등</small></span></button>' +
-        (!BANK_ON ? '' : '<button class="pm' + (payMethod === 'TRANSFER' ? ' on' : '') + '" data-m="TRANSFER"><span class="radio"></span><span>계좌이체<small>내 은행 계좌에서 바로 보내요</small></span></button>') +
+        (!sellerBiz ? '' : '<button class="pm' + (payMethod === 'CARD' ? ' on' : '') + '" data-m="CARD"><span class="radio"></span><span>카드 · 간편결제<span class="toss">나이스페이먼츠</span><small>신용·체크카드, 네이버페이, 카카오페이 등</small></span></button>') +
+        (!BANK_ON || !sellerBiz ? '' : '<button class="pm' + (payMethod === 'TRANSFER' ? ' on' : '') + '" data-m="TRANSFER"><span class="radio"></span><span>계좌이체<small>내 은행 계좌에서 바로 보내요</small></span></button>') +
         (!VBANK_ON ? '' : '<button class="pm' + (payMethod === 'VBANK' ? ' on' : '') + '" data-m="VBANK"><span class="radio"></span><span>가상계좌 (무통장 입금)<small>입금할 계좌를 받아 ' + VBANK_HOURS + '시간 안에 보내요</small></span></button>') +
         (VBANK_ON && payMethod === 'VBANK' ? '<div class="refund-acct">' +
           '<p class="ohint" style="margin:12px 0 8px">입금한 뒤 주문이 취소되면 돈을 돌려받을 <b>내 계좌</b>를 적어 주세요. 판매자에게는 보이지 않아요.</p>' +
@@ -314,6 +326,9 @@
         '<div class="rowp"><span>배송비' + (freeMin > 0 ? ' <small>(' + PS.won(freeMin) + ' 이상 무료)</small>' : '') + '</span><span>' + (fee ? fee.toLocaleString('ko-KR') + '원' : '무료') + '</span></div>' +
         '<div class="rowp total"><span>최종 결제 금액</span><span>' + total.toLocaleString('ko-KR') + '원</span></div>' +
       '</section>' +
+      (sellerBiz ? '' : '<section class="card2 feebox"><h3>거래수수료 안내</h3>' +
+        '<p>개인 판매자와의 안전결제에는 <b>거래수수료 ' + PS.INDIVIDUAL_FEE.toLocaleString('ko-KR') + '원</b>이 발생해요. 수수료는 판매자가 내며, 결제 금액에는 더해지지 않아요.</p>' +
+        '<p>채팅으로 직접 거래하면 수수료는 없지만, 돈을 먼저 보냈다가 물건을 받지 못하는 사기를 막아 주지 못해요. 안전결제는 구매 확정할 때까지 판다산다가 결제 금액을 보관해요.</p></section>') +
       PS.policyHtml(true) +
       '<p class="note">결제는 나이스페이먼츠로 안전하게 처리돼요. 결제한 돈은 물건을 받은 뒤 판매자에게 전달돼요.</p>';
     $('chgAddr').addEventListener('click', function () { go('list'); });
