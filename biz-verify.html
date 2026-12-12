@@ -83,8 +83,8 @@
       // 다음 단계: 안전결제로 팔려면 정산 계좌 등록 + 판매자 신청
       (next === '/pay-seller' || !PS.SAFE_PAY ? '' :
         '<div style="margin-top:20px;padding:16px;border-radius:16px;background:var(--primary-light)">' +
-          '<b style="display:block;font-size:17px">카드결제로 팔고 싶다면?</b>' +
-          '<span style="display:block;font-size:14px;color:var(--sub);margin-top:4px;line-height:1.5">정산 계좌를 등록하고 안전결제 판매자를 신청하면, 구매자가 바로 결제하고 판매 대금은 계좌로 들어와요.</span>' +
+          '<b style="display:block;font-size:17px">안전결제로 팔고 싶다면?</b>' +
+          '<span style="display:block;font-size:14px;color:var(--sub);margin-top:4px;line-height:1.5">정산 계좌를 등록하고 통신판매업 신고번호를 알려 주세요. 사업자 판매자는 카드·간편결제로 결제받고, 정산할 때 중개 수수료 5%를 빼요.</span>' +
           '<a class="btn small" href="/pay-seller" style="margin-top:12px">정산 계좌 등록하고 신청하기</a></div>') +
       (next === '/biz/new' ? '<a class="btn" href="' + PS.esc(next) + '" style="margin-top:24px">' + PS.icon3d('home', 30) + ' 우리 업체 소개하러 가기</a>'
         : '<a class="btn" href="' + PS.esc(next) + '" style="margin-top:24px">계속하기</a>') +

@@ -20,6 +20,11 @@
   .step b{display:block;font-size:16px;}
   .step span{font-size:14px;color:var(--sub);}
   .step .btn{flex:0 0 auto;width:auto;padding:0 14px;}
+  .kinds{display:grid;gap:10px;margin-top:16px;}
+  .kind{padding:14px 16px;border-radius:16px;background:#F7F8FA;font-size:14px;line-height:1.6;color:var(--sub);}
+  .kind b{display:block;font-size:16px;color:var(--text);margin-bottom:2px;}
+  .kind.me{background:var(--primary-light);}
+  .sub{font-size:17px;font-weight:800;margin-top:28px;}
   .info{margin-top:16px;padding:14px 16px;border-radius:14px;background:var(--primary-light);font-size:14px;line-height:1.6;}
   .err{margin-top:14px;padding:12px 14px;border-radius:12px;background:#FFF0EF;color:var(--danger);font-size:15px;font-weight:600;}
   .chk{display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:15px;line-height:1.5;}
@@ -67,30 +72,49 @@
     var bizOk = !!v && v.nts_status === 'active';
     var status = v ? v.pay_status || 'none' : 'none';
 
+    var isBiz = !!v; // 사업자 인증을 신청한 판매자 (카드·간편결제와 5% 중개 수수료는 인증이 끝난 뒤부터)
     var head =
-      '<h2 style="font-size:23px;font-weight:800;margin-top:20px">카드결제로 팔고, 대금은 정산받기</h2>' +
-      '<p style="color:var(--sub);margin-top:6px;line-height:1.6">구매자가 판다산다에서 바로 결제하고, 물건을 받으면 판매 대금이 정산 계좌로 들어와요. ' +
-      '결제대행사 정책에 따라 <b>사업자등록을 한 판매자(개인사업자·법인)</b>만 쓸 수 있어요. 사업자가 아니면 지금처럼 채팅으로 직접 거래하면 돼요.</p>';
+      '<h2 style="font-size:23px;font-weight:800;margin-top:20px">안전결제로 팔고, 대금은 정산받기</h2>' +
+      '<p style="color:var(--sub);margin-top:6px;line-height:1.6">구매자가 판다산다에서 결제하고 물건을 받아 구매를 확정하면, 판매 대금이 정산 계좌로 들어와요. 수수료는 판매자 종류에 따라 달라요.</p>' +
+      '<div class="kinds">' +
+        '<div class="kind' + (isBiz ? '' : ' me') + '"><b>개인 판매자' + (isBiz ? '' : ' (지금 나)') + '</b>사업자 인증 없이 <b style="display:inline;font-size:14px">정산 계좌만 등록</b>하면 돼요. ' +
+          '구매자는 가상계좌(무통장 입금)로 결제하고, 정산할 때 <b style="display:inline;font-size:14px">거래수수료 ' + PS.INDIVIDUAL_FEE.toLocaleString('ko-KR') + '원</b>(주문 1건)을 빼요.</div>' +
+        '<div class="kind' + (isBiz ? ' me' : '') + '"><b>사업자 판매자 (개인사업자·법인)' + (isBiz ? ' (지금 나)' : '') + '</b>사업자 인증을 하면 카드·간편결제로도 결제받을 수 있어요. ' +
+          '정산할 때 <b style="display:inline;font-size:14px">중개 수수료 ' + Math.round(PS.FEE_RATE * 100) + '%</b>(물품 금액 기준, 배송비 제외)를 빼요. 통신판매업 신고번호도 알려 주세요.</div>' +
+      '</div>' +
+      '<p style="color:var(--sub);margin-top:10px;font-size:14px;line-height:1.6">채팅으로 이야기해서 직접 거래하면 수수료는 없지만, 돈을 먼저 받고 물건을 안 보내는 사기 같은 문제를 판다산다가 막아 드릴 수 없어요.</p>';
+
+    var acctStep = step(hasAcct, isBiz ? 2 : 1, '정산 계좌 등록',
+      hasAcct ? PS.esc(acct.bank_name) + ' ****' + PS.esc(String(acct.account_no).replace(/-/g, '').slice(-4)) + ' · ' + PS.esc(acct.holder_name)
+        : isBiz ? '판매 대금을 받을 사업자 명의 계좌' : '판매 대금을 받을 본인 명의 계좌',
+      (!isBiz || bizOk) ? '<button type="button" class="btn small' + (hasAcct ? ' white' : '') + '" id="acctBtn">' + (hasAcct ? '변경' : '등록') + '</button>' : '');
+
+    // 개인 판매자: 정산 계좌만. 사업자가 되고 싶으면 인증으로
+    if (!isBiz) {
+      main.innerHTML = head + '<p class="sub">개인 판매자로 팔기</p><div class="steps" style="margin-top:12px">' + acctStep + '</div>' +
+        (hasAcct ? '<div class="info"><b>준비가 끝났어요!</b><br>구매자가 가상계좌로 결제하면 판매내역에서 주문을 확인할 수 있어요.</div>' : '') +
+        '<p class="sub">사업자라면</p>' +
+        '<div class="steps" style="margin-top:12px">' + step(false, '·', '사업자 인증', '사업자등록증으로 인증하면 카드·간편결제가 열려요', '<a class="btn small" href="/biz/verify?next=/pay-seller">인증하기</a>') + '</div>';
+      return bindAcct();
+    }
 
     var steps = '<div class="steps">' +
-      step(bizOk, 1, '사업자 인증', v ? PS.esc(v.company_name) + ' · ' + (bizOk ? '국세청 확인 완료' : '국세청 확인 중이거나 휴·폐업 상태') : '사업자등록증으로 인증해요',
-        v ? '' : '<a class="btn small" href="/biz/verify?next=/pay-seller">인증하기</a>') +
-      step(hasAcct, 2, '정산 계좌 등록', hasAcct ? PS.esc(acct.bank_name) + ' ****' + PS.esc(String(acct.account_no).replace(/-/g, '').slice(-4)) + ' · ' + PS.esc(acct.holder_name) : '판매 대금을 받을 사업자 명의 계좌',
-        bizOk ? '<button type="button" class="btn small' + (hasAcct ? ' white' : '') + '" id="acctBtn">' + (hasAcct ? '변경' : '등록') + '</button>' : '') +
-      step(status === 'approved' || status === 'requested', 3, '통신판매업 신고 확인', status === 'approved' ? '확인 완료' : status === 'requested' ? '운영팀이 확인하고 있어요 (영업일 1~2일)' : '신고번호를 알려 주세요', '') +
+      step(bizOk, 1, '사업자 인증', PS.esc(v.company_name) + ' · ' + (bizOk ? '국세청 확인 완료' : '국세청 확인 중이거나 휴·폐업 상태'), '') +
+      acctStep +
+      step(status === 'approved' || status === 'requested', 3, '통신판매업 신고 확인', status === 'approved' ? '확인 완료' : status === 'requested' ? '운영팀이 확인하고 있어요 (영업일 1~2일)' : '신고번호를 알려 주세요 (면제 대상이면 체크)', '') +
       '</div>';
 
-    var bindAcct = function () {
+    function bindAcct() {
       var b = $('acctBtn');
       if (b) b.addEventListener('click', function () { PS.openPayoutAccount({ account: acct, onSaved: render }); });
-    };
+    }
     if (status === 'approved') {
-      main.innerHTML = head + steps + '<div class="info"><b>안전결제 판매자로 승인됐어요!</b><br>이제 내 물건에 구매하기 버튼이 보이고, 구매자가 바로 결제할 수 있어요.' +
+      main.innerHTML = head + steps + '<div class="info"><b>사업자 판매자 확인이 끝났어요!</b><br>구매자가 카드·간편결제로 결제할 수 있고, 정산할 때 중개 수수료 ' + Math.round(PS.FEE_RATE * 100) + '%를 빼요.' +
         (hasAcct ? '' : '<br><b>정산 계좌를 등록해야 판매 대금을 받을 수 있어요.</b>') + '</div>';
       return bindAcct();
     }
     if (status === 'requested') {
-      main.innerHTML = head + steps + '<div class="info">신청을 받았어요. 확인이 끝나면 내 물건에 구매하기 버튼이 열려요.</div>';
+      main.innerHTML = head + steps + '<div class="info">신청을 받았어요. 운영팀이 통신판매업 신고 내용을 확인하고 있어요.</div>';
       return bindAcct();
     }
     if (!bizOk) { main.innerHTML = head + steps; return; }
@@ -101,7 +125,7 @@
         '<label class="field"><span>통신판매업 신고번호</span><input class="input" id="mno" maxlength="40" autocomplete="off" placeholder="예) 제2026-경기성남-0000호" value="' + PS.esc(v.mail_order_no || '') + '"></label>' +
         '<label class="certbox" id="certBox" for="certInput">' + PS.icon3d('camera', 44) + '<b>신고증 사진 올리기</b><span>있으면 더 빨리 확인돼요 (선택)</span></label>' +
         '<input type="file" id="certInput" accept="image/*" hidden>' +
-        '<label class="chk"><input type="checkbox" id="exempt"' + (v.mail_order_exempt ? ' checked' : '') + '><span>신고 면제 대상이에요 (간이과세자 등). 운영팀이 사업자 정보를 보고 확인해요.</span></label>' +
+        '<label class="chk"><input type="checkbox" id="exempt"' + (v.mail_order_exempt ? ' checked' : '') + '><span>신고 면제 대상이에요 (직전 연도 통신판매 50회 미만이거나 간이과세자). 운영팀이 사업자 정보를 보고 확인해요.</span></label>' +
         '<div class="err" id="err" hidden></div>' +
         '<button class="btn" id="submit" type="submit" style="margin:24px 0"' + (hasAcct ? '' : ' disabled') + '>' + (hasAcct ? '신청하기' : '정산 계좌를 먼저 등록해 주세요') + '</button>' +
       '</form>';
