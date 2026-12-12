@@ -27,17 +27,17 @@
   // 간편 로그인 버튼(카카오·구글)은 Supabase > Authentication > Sign In / Providers 에서 켜면 로그인 화면에 자동으로 나타난다.
   // (login.html 이 /auth/v1/settings 를 읽음) 이 값은 강제로 카카오 버튼을 보이게 할 때만 true
   PS.KAKAO_LOGIN = false;
-  // 토스페이먼츠 클라이언트 키 (공개용). 비어 있으면 결제 버튼이 '준비 중'으로 안내
-  //   test_gck_/live_gck_ : 결제위젯(주문서형) 연동 키 → 결제 화면에 토스 결제위젯을 그림
-  //   test_ck_/live_ck_   : API 개별 연동 키 → 결제창을 띄움
-  // 서버(Supabase Secrets)의 TOSS_SECRET_KEY 는 같은 종류의 시크릿 키여야 한다 (gck ↔ gsk, ck ↔ sk)
-  PS.TOSS_CLIENT_KEY = 'test_gck_docs_Ovk5rk1EwkEbP0W43n07xlzm';
+  // 나이스페이먼츠 클라이언트 키 (공개용, 가맹점 관리자 > 개발정보의 clientId). 비어 있으면 안전결제가 꺼진다.
+  //   S1_/S2_ 로 시작: 샌드박스(시험 결제, 돈이 빠져나가지 않음)   R1_/R2_ 로 시작: 운영
+  //   Server 승인 방식 키여야 한다. 서버(Supabase Secrets)에 같은 상점의 NICEPAY_CLIENT_ID·NICEPAY_SECRET_KEY 를 넣는다.
+  //   결제창 → Edge Function nicepay-return 이 금액·서명 확인 후 승인 → /pay-success
+  PS.NICEPAY_CLIENT_ID = 'R2_a837682d7b6e4d1dafc188c7eb780cc1';
   // 안전결제(구매하기)는 '안전결제 판매자'로 승인된 사업자만 (국세청 계속사업자 + 통신판매업 확인).
-  // 개인(비사업자) 판매자 물건은 채팅으로 직접 거래. 판매 대금은 토스페이먼츠 지급대행으로 지급한다.
+  // 개인(비사업자) 판매자 물건은 채팅으로 직접 거래.
   // 서버(주문 생성·결제 승인)에서도 같은 조건으로 막으므로 여기는 화면 표시용
-  // 회원 간 안전결제(구매하기·장바구니·주문·정산) 켜기/끄기. 2026-11: 끔 → 회원 간 거래는 채팅 후 당사자끼리 직접.
-  //   서버도 20261124_safe_pay_off.sql 로 막혀 있음. 회사 유료 서비스(업체 플랜·이용권·광고)는 계좌이체 + 팝빌 (20261127_billing.sql)
-  PS.SAFE_PAY = false;
+  // 회원 간 안전결제(구매하기·장바구니·주문·정산) 켜기/끄기: 나이스페이먼츠 키를 넣으면 켜진다.
+  //   서버는 20261212_nicepay_safe_pay_on.sql 로 다시 열림. 회사 유료 서비스(업체 플랜·이용권·광고)는 계좌이체 + 팝빌 (20261127_billing.sql)
+  PS.SAFE_PAY = !!PS.NICEPAY_CLIENT_ID;
   var paySellerCache = {};
   PS.paySellers = async function (ids) {
     if (!PS.SAFE_PAY) { ids.forEach(function (id) { if (id) paySellerCache[id] = false; }); return paySellerCache; }
@@ -59,8 +59,7 @@
     return true;
   };
   PS.canPay = async function (sellerId) { return !!(await PS.paySellers([sellerId]))[sellerId]; };
-  PS.isTestPay = function () { return /^test_/.test(PS.TOSS_CLIENT_KEY); };
-  PS.isWidgetPay = function () { return /^(test|live)_gck_/.test(PS.TOSS_CLIENT_KEY); };
+  PS.isTestPay = function () { return /^S/.test(PS.NICEPAY_CLIENT_ID); };
   // 결제 심사용 계정. 값을 넣으면 로그인 화면 아래에 보여 준다 (null 이면 안 보임)
   PS.REVIEW_ACCOUNT = null;
 

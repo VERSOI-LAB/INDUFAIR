@@ -1,0 +1,108 @@
+// 나이스페이먼츠 결제창(Server 승인) returnUrl
+//   결제창에서 인증이 끝나면 브라우저가 이 주소로 form POST 를 보낸다 (로그인 토큰 없음 → verify_jwt 끔).
+//   주문·금액·서명을 확인한 뒤 승인 API 를 부르고, 결과 화면(/pay-success 또는 /pay-fail)으로 돌려보낸다.
+// 필요한 비밀값: NICEPAY_CLIENT_ID, NICEPAY_SECRET_KEY (나이스페이먼츠 가맹점 관리자 > 개발정보)
+//   clientId 가 S 로 시작하면 샌드박스(sandbox-api), 아니면 운영(api) 서버로 승인한다.
+// 선택: SITE_URL (기본 https://www.pandasanda.com)
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SITE = (Deno.env.get("SITE_URL") || "https://www.pandasanda.com").replace(/\/+$/, "");
+
+async function sha256hex(s: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// mallReserved 에는 결제 전 화면으로 돌아갈 정보만 담는다: "seller=<id>" 또는 "pid=<id>"
+function backQuery(mallReserved: string) {
+  const m = /^(seller|pid)=([0-9a-f-]{36})$/i.exec(mallReserved || "");
+  return m ? "&" + m[1] + "=" + encodeURIComponent(m[2]) : "";
+}
+
+function go(path: string) {
+  return new Response(null, { status: 303, headers: { Location: SITE + path } });
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "POST") return go("/");
+
+  let f: FormData;
+  try { f = await req.formData(); } catch { return go("/pay-fail?code=BAD_REQUEST"); }
+  const v = (k: string) => String(f.get(k) ?? "");
+  const authResultCode = v("authResultCode");
+  const authResultMsg = v("authResultMsg");
+  const tid = v("tid");
+  const orderId = v("orderId");
+  const amount = Number(v("amount"));
+  const authToken = v("authToken");
+  const signature = v("signature");
+  const back = backQuery(v("mallReserved"));
+  const fail = (code: string, message?: string) =>
+    go("/pay-fail?code=" + encodeURIComponent(code) + (message ? "&message=" + encodeURIComponent(message) : "") + back);
+
+  // 인증 실패·사용자 취소: 승인하지 않음 (돈이 빠져나가지 않음)
+  if (authResultCode !== "0000") {
+    const canceled = /취소/.test(authResultMsg);
+    return fail(canceled ? "USER_CANCEL" : "AUTH_" + (authResultCode || "FAIL"), canceled ? undefined : authResultMsg || undefined);
+  }
+
+  const clientId = Deno.env.get("NICEPAY_CLIENT_ID") || "";
+  const secret = Deno.env.get("NICEPAY_SECRET_KEY") || "";
+  if (!clientId || !secret) return fail("NOT_CONFIGURED", "결제 설정이 아직 끝나지 않았어요");
+  if (v("clientId") !== clientId || !tid || !orderId || !Number.isFinite(amount)) return fail("BAD_REQUEST");
+
+  // 결제창이 보낸 값이 위변조되지 않았는지: hex(sha256(authToken + clientId + amount + secretKey))
+  if (signature !== await sha256hex(authToken + clientId + v("amount") + secret)) return fail("BAD_SIGNATURE");
+
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: order } = await admin.from("market_orders")
+    .select("id,seller_id,total_amount,status").eq("order_no", orderId).maybeSingle();
+  if (!order) return fail("ORDER_NOT_FOUND");
+  if (order.status === "paid") return go("/pay-success?orderId=" + encodeURIComponent(orderId) + back);
+  if (order.status !== "pending") return fail("ORDER_CLOSED", "이미 끝난 주문이에요");
+  // 주문 금액과 다르면 승인하지 않음 (금액 위변조 방지)
+  if (order.total_amount !== amount) return fail("AMOUNT_MISMATCH");
+  // 안전결제는 승인된 사업자 판매자만 (주문 뒤 승인이 풀렸으면 결제하지 않음)
+  const { data: payable, error: payErr } = await admin.rpc("pay_seller_ok", { p_seller: order.seller_id });
+  if (payErr || payable !== true) {
+    await admin.from("market_orders").update({ status: "failed" }).eq("id", order.id).eq("status", "pending");
+    return fail("seller_not_payable", "지금은 안전결제를 할 수 없는 판매자예요. 돈은 빠져나가지 않았어요");
+  }
+
+  const api = clientId.startsWith("S") ? "https://sandbox-api.nicepay.co.kr" : "https://api.nicepay.co.kr";
+  const auth = "Basic " + btoa(clientId + ":" + secret);
+  let pay: Record<string, any> = {};
+  try {
+    const res = await fetch(api + "/v1/payments/" + encodeURIComponent(tid), {
+      method: "POST",
+      headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ amount }),
+      signal: AbortSignal.timeout(25000),
+    });
+    pay = await res.json().catch(() => ({}));
+  } catch (e) {
+    // 응답을 못 받음 → 승인됐을 수도 있으니 망취소 (1시간 안)
+    console.error("nicepay approve timeout", orderId, e);
+    await fetch(api + "/v1/payments/netcancel", {
+      method: "POST",
+      headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ orderId }),
+    }).catch((e2) => console.error("nicepay netcancel", orderId, e2));
+    await admin.from("market_orders").update({ status: "failed" }).eq("id", order.id).eq("status", "pending");
+    return fail("APPROVE_TIMEOUT", "결제 확인이 늦어져 취소했어요. 다시 시도해 주세요");
+  }
+
+  if (pay.resultCode !== "0000" || pay.status !== "paid" || Number(pay.amount) !== amount || pay.orderId !== orderId) {
+    console.error("nicepay approve", orderId, pay.resultCode, pay.resultMsg, pay.status);
+    await admin.from("market_orders").update({ status: "failed" }).eq("id", order.id).eq("status", "pending");
+    return fail("APPROVE_FAILED", pay.resultMsg || undefined);
+  }
+
+  const { error } = await admin.from("market_orders").update({
+    status: "paid", payment_key: tid, payment_method: pay.payMethod || null, paid_at: pay.paidAt ? new Date(pay.paidAt).toISOString() : new Date().toISOString(),
+  }).eq("id", order.id);
+  if (error) console.error("nicepay save", orderId, tid, error.message); // 승인은 됨: tid 로 관리자에서 확인
+  // 물건 상태는 바꾸지 않음 (판매자가 판매관리에서 직접 바꿈)
+  return go("/pay-success?orderId=" + encodeURIComponent(orderId) + back);
+});
