@@ -1487,6 +1487,32 @@
     el.querySelector('.ad-body').addEventListener('click', function () { PS.track('ad_click', { ad_id: a.id, placement: placement }); });
   };
 
+  // ---- 통신판매업 신고 면제 기준을 넘은 사업자: 로그인하면(브라우저 세션마다 한 번) 안전결제 판매자 신청 창 ----
+  // 직전 연도 판다산다 판매 50회 이상이고 간이과세자가 아니면 '나중에' 없이 신청하기만 (DB pay_seller_prompt().must)
+  function maybePayMust() {
+    if (!PS.SAFE_PAY || !PS.ready || !window.sb) return;
+    if (/^\/(login|reset-password|admin|billing-admin|unsubscribe|pay-|sell|biz\/verify|biz-verify|checkout)/.test(location.pathname)) return;
+    PS.ready.then(async function (user) {
+      if (!user) return;
+      var key = 'ps_pay_must_' + user.id;
+      try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) { return; }
+      var r;
+      try { r = await sb.rpc('pay_seller_prompt'); } catch (e) { return; }
+      var p = r && !r.error && r.data;
+      if (!p || !p.must) return;
+      var bg = document.createElement('div'); bg.className = 'sheet-bg';
+      var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', '안전결제 판매자 신청');
+      sh.innerHTML = '<div class="handle"></div>' +
+        '<h3 style="font-size:19px;font-weight:800;margin:4px 4px 0">안전결제 판매자 신청이 필요해요</h3>' +
+        '<p style="font-size:15px;color:var(--sub);line-height:1.6;margin:8px 4px 0">작년 판다산다 판매가 ' + Number(p.sales_last_year || 0) +
+          '회이고 간이과세자가 아니라서 통신판매업 신고 면제 기준(직전 연도 50회 미만 또는 간이과세자)을 넘었어요. 신고번호를 알려 주세요.</p>' +
+        '<a class="btn" href="/pay-seller" style="margin-top:20px">신청하기</a>';
+      document.body.appendChild(bg); document.body.appendChild(sh);
+      requestAnimationFrame(function () { bg.classList.add('show'); sh.classList.add('show'); }); // 바깥을 눌러도 닫히지 않음
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', maybePayMust); else maybePayMust();
+
   // 하단 탭바는 모든 페이지에 항상 고정 (페이지가 직접 그리지 않으면 주소로 판단해 자동으로)
   function autoTabbar() {
     if (document.querySelector('nav.tabbar')) return;
