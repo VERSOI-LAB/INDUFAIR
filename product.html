@@ -133,7 +133,7 @@
   var id = PS.idFromUrl('product');
   var product = null;
   var liked = false;
-  var payableSeller = false; // 안전결제 판매자(승인된 사업자)인가
+  var payableSeller = false; // 안전결제로 살 수 있는 판매자인가 (2026-12: 이용 중인 모든 판매자, 서버 pay_seller_ok)
   var sellerTrust = null;     // 판매자 후기 요약·주의 표시
 
   document.getElementById('backBtn').addEventListener('click', function () {
@@ -250,7 +250,7 @@
       liked = !!fav.data;
     }
     var canBuy = product.status === 'selling' && (product.price > 0 || PS.options(product).some(function (_, i) { return PS.optionPrice(product, i) > 0; })); // 가격 협의(0원)는 문의로
-    var payable = payableSeller; // 안전결제 대상(승인된 사업자 판매자)이 아닌 물건은 채팅으로 직접 거래
+    var payable = payableSeller; // 안전결제 대상이 아닌 판매자(탈퇴·정지)의 물건은 결제하지 않음
     var heart = '<button class="heart' + (liked ? ' on' : '') + '" id="heartBtn" aria-label="찜하기" aria-pressed="' + liked + '">' + PS.icon3d('heart', 34) + '</button>';
     var open = product.status === 'selling';
     var canPay = PS.SAFE_PAY && canBuy && payable;
@@ -263,7 +263,7 @@
     document.getElementById('buyBtn').addEventListener('click', function () {
       if (!canPay) {
         PS.toast(!canBuy ? '가격 협의 물건이에요. 문의하기로 가격을 먼저 정해 주세요'
-          : '판다산다 결제를 쓰지 않는 판매자예요. 문의하기로 거래해 주세요');
+          : '지금은 이 판매자의 물건을 결제할 수 없어요. 문의하기로 거래해 주세요');
         return;
       }
       if (!PS.requireLogin()) return;
