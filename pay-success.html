@@ -21,7 +21,7 @@
 <script src="/js/app.js"></script>
 <script>
 (async function () {
-  // 토스페이먼츠 결제창 → 성공 → 서버(toss-confirm)에서 금액 검증 후 승인
+  // 나이스페이먼츠 결제창 → 서버(nicepay-return)에서 금액·서명 확인 후 승인 → 여기로. 주문 상태로 결과를 보여 줌
   var box = document.getElementById('box');
   var pid = PS.param('pid');
   var seller = PS.param('seller');
@@ -33,21 +33,19 @@
   }
   await PS.ready;
   try {
-    var token = await PS.accessToken();
-    var res = await fetch(PS.FUNCTIONS_URL + '/toss-confirm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-      body: JSON.stringify({ paymentKey: PS.param('paymentKey'), orderId: PS.param('orderId'), amount: Number(PS.param('amount')) })
-    });
-    var d = await res.json().catch(function () { return {}; });
-    if (res.ok && d.ok) {
-      PS.track('purchase', { order_id: PS.param('orderId'), amount: Number(PS.param('amount')) || 0 });
+    var orderNo = PS.param('orderId');
+    var r = await sb.from('market_orders').select('status,total_amount').eq('order_no', orderNo).maybeSingle();
+    var o = r.data;
+    if (o && o.status === 'paid') {
+      PS.track('purchase', { order_id: orderNo, amount: o.total_amount || 0 });
       // 장바구니에서 결제한 물건 빼기
       try { var keys = JSON.parse(sessionStorage.getItem('ps_paid_cart') || '[]'); if (keys.length) PS.cart.removeMany(keys); sessionStorage.removeItem('ps_paid_cart'); } catch (e) {}
+      show(true, '결제가 끝났어요!', '판매자에게 알려 드릴게요. 물건을 받으면 거래가 마무리돼요.');
+    } else if (o && o.status === 'pending') {
+      show(false, '결제를 확인하고 있어요', '잠시 후 구매내역에서 확인해 주세요.');
+    } else {
+      show(false, '결제를 마치지 못했어요', '돈은 빠져나가지 않았어요. 다시 시도해 주세요.');
     }
-    if (res.ok && d.ok) show(true, '결제가 끝났어요!', '판매자에게 알려 드릴게요. 물건을 받으면 거래가 마무리돼요.');
-    else if (d.code === 'seller_not_payable') show(false, '지금은 안전결제를 할 수 없는 판매자예요', '돈은 빠져나가지 않았어요. 판매자와 채팅으로 거래해 주세요.');
-    else show(false, '결제를 마치지 못했어요', d.message || '돈은 빠져나가지 않았어요. 다시 시도해 주세요.');
   } catch (e) {
     console.error(e);
     show(false, '결제를 확인하지 못했어요', '잠시 후 구매내역에서 확인해 주세요.');
