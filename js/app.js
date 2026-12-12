@@ -352,7 +352,8 @@
     'market_order_items(product_id,product_title,option_name,unit_price,qty,line_amount)';
   // 결제가 끝난 주문과 취소된 주문만 (결제창에서 그만둔 주문은 제외)
   // 발송·취소 정보 (컬럼이 아직 없으면 빼고 조회)
-  PS.ORDER_EXTRA_COLUMNS = 'shipped_at,carrier,tracking_no,cancel_request_status,cancel_request_reason,cancel_requested_at,canceled_at,canceled_by,cancel_reason';
+  PS.ORDER_EXTRA_COLUMNS = 'shipped_at,carrier,tracking_no,cancel_request_status,cancel_request_reason,cancel_requested_at,canceled_at,canceled_by,cancel_reason,return_status,return_reason,return_requested_at';
+  PS.RETURN_DAYS = 7; // 수령 뒤 반품 요청할 수 있는 기간 (DB request_order_return 과 같이 바꿀 것)
   // 수령 완료와 정산 (정산 건은 판매자에게만 보임)
   PS.ORDER_SETTLE_COLUMNS = 'received_at,received_auto,order_settlements(fee_rate,fee_amount,net_amount,due_at,status,paid_at)';
   PS.FEE_RATE = 0.05;        // 판매 수수료율 (상품 금액 기준). 실제 계산은 DB 의 settlement_fee_rate() — 바꿀 때 같이 바꿀 것
@@ -363,7 +364,12 @@
     '경동택배', '대신택배', '합동택배', '건영택배', '천일택배', '일양로지스', // 화물·기업 물류
     '화물·용달', '직접 전달'
   ];
-  PS.CARRIERS_NO_TRACKING = ['화물·용달', '직접 전달']; // 송장번호 없이도 발송 처리 가능
+  PS.CARRIERS_NO_TRACKING = ['화물·용달', '직접 전달']; // 송장번호 없이도 발송 처리 가능 (DB ship_market_order 와 같음)
+  // 송장 조회 링크 (택배사 이름 + 송장번호로 검색하면 조회 결과가 바로 나옴)
+  PS.trackingUrl = function (carrier, no) {
+    if (!no || PS.CARRIERS_NO_TRACKING.indexOf(carrier) >= 0) return '';
+    return 'https://search.naver.com/search.naver?query=' + encodeURIComponent(carrier + ' ' + no);
+  };
   PS.myOrders = async function (role) {
     var q = function (cols) {
       return sb.from('market_orders').select(cols)
@@ -392,9 +398,11 @@
       state = '<p class="ostate cancel"><b>' + (o.canceled_by === 'seller' ? '판매자가 취소' : o.canceled_by === 'buyer' ? '구매자가 취소' : '취소됨') +
         (o.canceled_at ? ' · ' + md(o.canceled_at) : '') + '</b>' + (o.cancel_reason ? '사유: ' + PS.esc(o.cancel_reason) : '') + '<br>결제 금액은 전액 환불돼요.</p>';
     } else if (paid) {
+      var turl = PS.trackingUrl(o.carrier, o.tracking_no);
       state = shipped
-        ? '<p class="ostate ship"><b>발송함 · ' + md(o.shipped_at) + '</b>' + PS.esc(o.carrier || '') + (o.tracking_no ? ' ' + PS.esc(o.tracking_no) : '') + '</p>'
-        : '<p class="ostate"><b>배송 준비 중</b>' + (seller ? '물건을 보낸 뒤 "발송함"을 눌러 주세요' : '판매자가 발송하면 송장번호가 보여요') + '</p>';
+        ? '<p class="ostate ship"><b>발송 완료 · ' + md(o.shipped_at) + '</b>' + PS.esc(o.carrier || '') +
+          (o.tracking_no ? ' ' + (turl ? '<a href="' + PS.esc(turl) + '" target="_blank" rel="noopener">' + PS.esc(o.tracking_no) + ' 배송 조회 ›</a>' : PS.esc(o.tracking_no)) : '') + '</p>'
+        : '<p class="ostate"><b>배송 준비 중</b>' + (seller ? '결제일부터 3영업일 안에 보내고 택배사·송장번호를 입력해 주세요' : '판매자가 발송하면 택배사와 송장번호가 보여요') + '</p>';
       if (req === 'requested') state += '<p class="ostate cancel"><b>' + (seller ? '구매자가 취소를 요청했어요' : '취소 요청 중') + '</b>' +
         '사유: ' + PS.esc(o.cancel_request_reason || '') + (seller ? '' : '<br>판매자의 답을 기다리고 있어요') + '</p>';
       if (req === 'rejected' && !seller) state += '<p class="ostate cancel"><b>판매자가 취소 요청에 동의하지 않았어요</b>채팅으로 판매자와 이야기해 보세요</p>';
@@ -404,11 +412,18 @@
     var st = Array.isArray(o.order_settlements) ? o.order_settlements[0] : o.order_settlements; // 판매자에게만 내려옴
     if (paid && received) state += '<p class="ostate ship"><b>' + (o.received_auto ? '자동 수령 확인' : '수령 완료') + ' · ' + md(o.received_at) + '</b>' +
       (o.received_auto ? '발송 후 ' + PS.AUTO_RECEIVE_DAYS + '일이 지나 자동으로 수령 처리됐어요' : (seller ? '구매자가 물건을 받았어요' : '물건을 받았다고 확인했어요')) + '</p>';
+    // 반품 요청 (수령 뒤)
+    var ret = o.return_status;
+    var retLeft = received ? new Date(new Date(o.received_at).getTime() + PS.RETURN_DAYS * 86400000) : null;
+    if (paid && ret === 'requested') state += '<p class="ostate cancel"><b>' + (seller ? '구매자가 반품을 요청했어요' : '반품 요청 중') + '</b>' +
+      '사유: ' + PS.esc(o.return_reason || '') + (seller ? '<br>물건을 돌려받기로 하고 동의하면 결제 금액이 전액 환불돼요. 정산은 답할 때까지 보류돼요' : '<br>판매자의 답을 기다리고 있어요') + '</p>';
+    if (paid && ret === 'rejected') state += '<p class="ostate cancel"><b>' + (seller ? '반품 요청을 거절했어요' : '판매자가 반품 요청에 동의하지 않았어요') + '</b>' +
+      (seller ? '구매자가 고객센터에 알리면 판다산다가 함께 확인해요' : '설명과 다르거나 고장·파손된 물건이면 고객센터로 알려 주세요. 함께 확인해 드려요') + '</p>';
     if (paid && seller && shipped) {
       if (st && st.status === 'paid') {
         state += '<p class="ostate settle"><b>정산 완료 · ' + md(st.paid_at) + '</b>' + won(st.net_amount) + ' 입금</p>';
       } else if (st && st.status !== 'canceled') {
-        state += '<p class="ostate settle"><b>' + (new Date(st.due_at) > new Date() ? '정산 예정 · ' + md(st.due_at) : '정산 처리 중') + '</b>' +
+        state += '<p class="ostate settle"><b>' + (ret === 'requested' ? '정산 보류 (반품 요청 중)' : new Date(st.due_at) > new Date() ? '정산 예정 · ' + md(st.due_at) : '정산 처리 중') + '</b>' +
           '정산 금액 ' + won(st.net_amount) + ' (상품 ' + won(o.item_amount) + ' − 수수료 ' + Math.round(st.fee_rate * 100) + '% ' + won(st.fee_amount) +
           (o.shipping_fee ? ' + 배송비 ' + won(o.shipping_fee) : '') + ')</p>';
       } else if (!received) {
@@ -425,16 +440,25 @@
     var acts = '';
     if (paid && seller) {
       if (req === 'requested') acts += btn('approve', '취소 동의 (전액 환불)', '') + btn('reject', '요청 거절');
-      if (!received) acts += btn('ship', shipped ? '송장 수정' : '발송함', shipped || req === 'requested' ? 'white' : '');
-      if (req !== 'requested' && !settled) acts += btn('cancel', '주문 취소'); // 정산이 끝난 주문은 취소 불가
+      if (ret === 'requested' && !settled) acts += btn('approve', '반품 동의 (전액 환불)', '') + btn('rejectReturn', '반품 거절');
+      if (!received) acts += btn('ship', shipped ? '송장 수정' : '발송 완료 입력', shipped || req === 'requested' ? 'white' : '');
+      if (req !== 'requested' && ret !== 'requested' && !settled) acts += btn('cancel', '주문 취소'); // 정산이 끝난 주문은 취소 불가
     } else if (paid) {
       if (!shipped) acts += btn('cancel', '주문 취소');
       else if (!received && req !== 'requested') acts += btn('receive', '수령 완료', '') + btn('request', req === 'rejected' ? '취소 다시 요청' : '취소 요청');
+      else if (received && !ret && !settled && retLeft > new Date()) acts += btn('return', '반품 요청');
     }
     if (paid && received) acts += btn('review', '거래 후기 남기기');
+    // 진행 단계: 결제 → 발송 → 수령 → (판매자) 정산
+    var steps = [['결제 완료', true], ['발송 완료', shipped], ['수령 완료', received]];
+    if (seller) steps.push(['정산 완료', settled]);
+    var stepsHtml = o.status === 'canceled' ? '' : '<ol class="osteps">' + steps.map(function (s) { return '<li' + (s[1] ? ' class="on"' : '') + '>' + s[0] + '</li>'; }).join('') + '</ol>';
+    // 결제 상태: 결제 완료 / 취소 요청 중 / 반품 요청 중 / 취소·환불 완료
+    var badge = o.status === 'canceled' ? ['sold', o.shipped_at ? '환불 완료' : '취소·환불 완료']
+      : ret === 'requested' ? ['wait', '반품 요청 중'] : req === 'requested' ? ['wait', '취소 요청 중'] : ['paid', '결제 완료'];
     return '<article class="ocard' + (o.status === 'canceled' ? ' off' : '') + '">' +
-      '<header><span class="badge ' + (o.status === 'paid' ? 'paid' : 'sold') + '">' + (o.status === 'paid' ? '결제완료' : '취소됨') + '</span>' +
-        '<time>' + when + '</time><span class="no">' + PS.esc(o.order_no) + '</span></header>' + state +
+      '<header><span class="badge ' + badge[0] + '">' + badge[1] + '</span>' +
+        '<time>' + when + '</time><span class="no">' + PS.esc(o.order_no) + '</span></header>' + stepsHtml + state +
       '<ul class="oitems">' + items.map(function (it) {
         var t = PS.esc(it.product_title) + (it.option_name ? ' <small>' + PS.esc(it.option_name) + '</small>' : '');
         return '<li>' + (it.product_id ? '<a href="' + PS.productUrl(it.product_id) + '">' + t + '</a>' : '<span>' + t + '</span>') +
@@ -491,21 +515,28 @@
       if (act === 'review') { PS.openReview({ orderId: o.id }); return; }
 
       if (act === 'ship') {
-        var s = open('<h3>' + (o.shipped_at ? '송장 정보 수정' : '발송 정보 입력') + '</h3>' +
-          '<label class="field"><span>배송업체</span><select class="input" id="oCarrier">' + PS.CARRIERS.map(function (c) {
+        var s = open('<h3>' + (o.shipped_at ? '송장 정보 수정' : '발송 완료 입력') + '</h3>' +
+          '<label class="field"><span>택배사 (필수)</span><select class="input" id="oCarrier"><option value="">택배사를 골라 주세요</option>' + PS.CARRIERS.map(function (c) {
             return '<option' + (c === o.carrier ? ' selected' : '') + '>' + PS.esc(c) + '</option>';
           }).join('') + '</select></label>' +
-          '<label class="field"><span>송장번호</span><input class="input" id="oTrack" inputmode="numeric" maxlength="40" autocomplete="off" placeholder="숫자만 입력" value="' + PS.esc(o.tracking_no || '') + '"></label>' +
-          '<p class="ohint" id="oTrackHint">화물·용달이나 직접 전달은 송장번호 없이 저장할 수 있어요.</p>' +
-          '<button type="button" class="btn" id="oSubmit" style="margin-top:16px">' + (o.shipped_at ? '저장하기' : '발송함') + '</button>');
+          '<label class="field"><span>송장번호 (필수)</span><input class="input" id="oTrack" inputmode="numeric" maxlength="40" autocomplete="off" placeholder="숫자만 입력" value="' + PS.esc(o.tracking_no || '') + '"></label>' +
+          '<p class="ohint" id="oTrackHint">구매자에게 택배사와 송장번호가 보이고, 배송 조회를 할 수 있어요. 화물·용달이나 직접 전달만 송장번호 없이 저장할 수 있어요.</p>' +
+          '<button type="button" class="btn" id="oSubmit" style="margin-top:16px">' + (o.shipped_at ? '저장하기' : '발송 완료') + '</button>');
         s.querySelector('#oSubmit').addEventListener('click', async function () {
-          var carrier = s.querySelector('#oCarrier').value, no = s.querySelector('#oTrack').value.trim();
-          if (!no && PS.CARRIERS_NO_TRACKING.indexOf(carrier) < 0) { PS.toast('송장번호를 써 주세요'); return; }
+          var carrier = s.querySelector('#oCarrier').value, no = s.querySelector('#oTrack').value.replace(/\s/g, '');
+          if (!carrier) { PS.toast('택배사를 골라 주세요'); return; }
+          var noTrack = PS.CARRIERS_NO_TRACKING.indexOf(carrier) >= 0;
+          if (!no && !noTrack) { PS.toast('송장번호를 써 주세요'); return; }
+          if (no && !/^[0-9A-Za-z-]{6,40}$/.test(no)) { PS.toast('송장번호를 다시 확인해 주세요 (숫자·영문 6자 이상)'); return; }
           this.disabled = true;
           var r = await sb.rpc('ship_market_order', { p_order_id: o.id, p_carrier: carrier, p_tracking_no: no });
           this.disabled = false;
-          if (r.error || r.data !== 'ok') { PS.toast('저장하지 못했어요. 잠시 후 다시 해 주세요'); return; }
-          done(o.shipped_at ? '송장 정보를 바꿨어요' : '발송 처리했어요');
+          if (r.error || r.data !== 'ok') {
+            PS.toast(r.data === 'tracking_required' ? '송장번호를 써 주세요' : r.data === 'bad_input' ? '송장번호를 다시 확인해 주세요'
+              : r.data === 'received' ? '이미 수령 완료된 주문이에요' : '저장하지 못했어요. 잠시 후 다시 해 주세요');
+            return;
+          }
+          done(o.shipped_at ? '송장 정보를 바꿨어요' : '발송 완료로 바꿨어요. 구매자에게 송장번호가 보여요');
         });
         return;
       }
@@ -538,7 +569,7 @@
       }
 
       if (act === 'receive') {
-        if (!confirm('물건을 받으셨나요?\n수령 완료를 누르면 취소 요청을 할 수 없고, 판매자에게 정산돼요.')) return;
+        if (!confirm('물건을 받으셨나요?\n수령 완료를 누르면 판매자에게 판매 대금이 정산돼요. 문제가 있으면 받은 날부터 ' + PS.RETURN_DAYS + '일 안에 반품을 요청할 수 있어요.')) return;
         b.disabled = true;
         var r4 = await sb.rpc('confirm_order_received', { p_order_id: o.id });
         b.disabled = false;
@@ -548,12 +579,46 @@
       }
 
       if (act === 'approve') {
-        if (!confirm('구매자의 취소 요청에 동의할까요?\n결제 금액이 전액 환불돼요.')) return;
+        var isRet = o.return_status === 'requested' && o.cancel_request_status !== 'requested';
+        if (!confirm(isRet ? '구매자의 반품 요청에 동의할까요?\n결제 금액이 전액 환불되고 정산은 취소돼요. 물건 회수는 구매자와 채팅으로 정해 주세요.'
+          : '구매자의 취소 요청에 동의할까요?\n결제 금액이 전액 환불돼요.')) return;
         b.disabled = true;
         var err2 = await refund(o.id, '');
         b.disabled = false;
         if (err2) { PS.toast(err2); return; }
-        done('취소에 동의했어요. 결제 금액은 환불돼요');
+        done(isRet ? '반품에 동의했어요. 결제 금액은 환불돼요' : '취소에 동의했어요. 결제 금액은 환불돼요');
+        return;
+      }
+
+      if (act === 'return') {
+        var s3 = open('<h3>반품 요청</h3>' +
+          '<p class="ohint">물건을 받은 날부터 ' + PS.RETURN_DAYS + '일 안에 요청할 수 있어요. 판매자가 동의하면 결제 금액이 전액 환불되고, 물건은 판매자에게 돌려보내요. ' +
+            '설명과 다르거나 고장·파손된 물건이면 돌려보내는 비용은 판매자가 내요.</p>' +
+          '<label class="field"><span>반품 사유</span><textarea class="textarea" id="oReason" maxlength="500" style="min-height:110px" placeholder="예) 사진과 다르게 모터가 작동하지 않아요"></textarea></label>' +
+          '<button type="button" class="btn danger" id="oSubmit" style="margin-top:16px">반품 요청 보내기</button>');
+        s3.querySelector('#oSubmit').addEventListener('click', async function () {
+          var reason = s3.querySelector('#oReason').value.trim();
+          if (!reason) { PS.toast('사유를 써 주세요'); return; }
+          this.disabled = true;
+          var r5 = await sb.rpc('request_order_return', { p_order_id: o.id, p_reason: reason });
+          this.disabled = false;
+          if (r5.error || r5.data !== 'ok') {
+            PS.toast(r5.data === 'expired' ? '반품 요청 기간(받은 날부터 ' + PS.RETURN_DAYS + '일)이 지났어요. 고객센터로 알려 주세요'
+              : r5.data === 'settled' ? '이미 정산이 끝난 주문이에요. 고객센터로 알려 주세요' : '요청하지 못했어요. 잠시 후 다시 해 주세요');
+            return;
+          }
+          done('판매자에게 반품을 요청했어요');
+        });
+        return;
+      }
+
+      if (act === 'rejectReturn') {
+        if (!confirm('구매자의 반품 요청을 거절할까요?\n구매자가 고객센터에 알리면 판다산다가 함께 확인해요.')) return;
+        b.disabled = true;
+        var r6 = await sb.rpc('reject_order_return', { p_order_id: o.id });
+        b.disabled = false;
+        if (r6.error || r6.data !== 'ok') { PS.toast('처리하지 못했어요. 잠시 후 다시 해 주세요'); return; }
+        done('반품 요청을 거절했어요');
         return;
       }
 
