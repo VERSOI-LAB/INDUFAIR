@@ -10,7 +10,7 @@ import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
 const SITE = "https://www.pandasanda.com";
-const SENDER = "베르소이(VERSOI) · 판다산다 · 경기도 성남시 수정구 창업로 18, 876호 · 고객센터 010-5616-8835";
+const SENDER = "베르소이(VERSOI) · 판다산다 · 경기도 성남시 수정구 창업로 18, 876호 · 고객센터 070-8019-1656";
 const DAY_CAP = 1;            // 한 사람에게 하루 최대 (법정 안내 제외)
 const WEEK_CAP = 3;           // 7일 최대
 const EMAIL_MAX_PER_RUN = 150; // Resend 기본 초당 2건 제한 + 함수 실행 시간 안에서
