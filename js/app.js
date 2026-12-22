@@ -19,7 +19,7 @@
   // 사업자 정보 (전자상거래법 표시 사항). 홈·약관·개인정보처리방침 하단과 설정의 고객센터에 쓰인다
   PS.BIZ = {
     name: '베르소이(VERSOI)', ceo: '이재희', regNo: '550-38-01564', mailOrderNo: '신고 준비 중',
-    address: '경기도 성남시 수정구 창업로 18, 876호(시흥동)', phone: '010-5616-8835', email: 'versoi.labs@gmail.com'
+    address: '경기도 성남시 수정구 창업로 18, 876호(시흥동)', phone: '070-8019-1656', email: 'versoi.labs@gmail.com'
   };
 
   // 카카오맵 JavaScript 키 (Kakao Developers > 앱 키). 비어 있으면 무료 지도(OpenStreetMap)로 보여준다.
