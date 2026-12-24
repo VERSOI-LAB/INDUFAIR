@@ -123,7 +123,7 @@
   function cardHtml() {
     var at = PLAN.firstCharge(me, settings), total = PLAN.total(p.supply_amount);
     return testNote() +
-      '<section class="box"><h2>정기결제할 카드를 등록해 주세요</h2>' + row('상품', '사업자 구독 (매달)') + row('결제 금액', '매달 ' + PLAN.money(total)) +
+      '<section class="box"><h2>정기결제할 카드를 등록해 주세요</h2>' + row('상품', '멤버십 (매달)') + row('결제 금액', '매달 ' + PLAN.money(total)) +
         row('첫 결제일', at ? PLAN.day(at) : '오늘') + row('결제 주기', '1개월마다 자동 결제') + row('쓸 수 있는 카드', '신용카드, 체크카드') + '</section>' +
       '<p class="note">아래 버튼을 누르면 토스페이먼츠 카드 등록 창이 열려요. 카드번호는 토스페이먼츠가 받고, 판다산다는 저장하지 않아요. 결제 3일 전에 미리 알려 드려요.</p>' +
       '<label class="agree"><input type="checkbox" id="cardAgree"><span>' + PLAN.agreeText(at, total) + '</span></label>' +

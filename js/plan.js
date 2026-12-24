@@ -1,4 +1,4 @@
-// 판다산다 유료 서비스(사업자 구독·견적권) 공통: 장바구니와 카드 등록. biz-premium, plan-cart, plan-order 에서 씀
+// 판다산다 유료 서비스(멤버십·견적권) 공통: 장바구니와 카드 등록. biz-premium, plan-cart, plan-order 에서 씀
 (function () {
   var KEY = 'ps_plan_cart';
   var isPlan = function (c) { return /^pro_/.test(c); };

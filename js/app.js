@@ -236,7 +236,7 @@
     var m = String((err && err.message) || '');
     if (m.indexOf('need_plan') !== -1) {
       if (PS.noPay) PS.toast('지금은 사업자 물건을 새로 올릴 수 없어요. 고객센터로 문의해 주세요');
-      else if (confirm('무료 기간이나 구독이 끝났어요.\n사업자 구독(월 3만 원, 부가세 별도)을 시작하면 물건을 올릴 수 있어요. 구독 화면으로 갈까요?')) location.href = '/biz-premium';
+      else if (confirm('무료 기간이나 구독이 끝났어요.\n멤버십(월 3만 원, 부가세 별도)을 시작하면 물건을 올릴 수 있어요. 구독 화면으로 갈까요?')) location.href = '/biz-premium';
       return true;
     }
     if (m.indexOf('personal_limit') !== -1) { PS.toast('개인은 한 번에 5개까지 팔 수 있어요. 팔린 물건을 판매완료로 바꿔 주세요'); return true; }

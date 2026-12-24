@@ -126,7 +126,7 @@
         return '<a class="chip' + (c === cat ? ' on' : '') + '" href="' + qs(kind, c) + '">' + (c || '전체') + '</a>';
       }).join('') + '</div>' +
       '<div id="rqList"><div class="skeleton" style="height:70px;margin-top:12px"></div><div class="skeleton" style="height:70px;margin-top:12px"></div></div>' +
-      '<p style="margin-top:20px;font-size:13px;color:var(--hint);line-height:1.6">업체는 ' + (sell ? '매입 제안을 무료로 보낼 수 있어요 (하루 3건)' : '견적을 보낼 수 있어요' + (PS.noPay ? '' : ' (무료 30일 3건, 사업자 구독은 무제한)')) + '. 올린 분의 연락처는 공개되지 않고, 마음에 드는 ' + (sell ? '제안' : '견적') + '이 있으면 올린 분이 채팅을 시작해요. ' + (sell ? '' : '<a href="/pricing#quote" style="font-weight:700;text-decoration:underline">업체 요금 안내</a>') + '</p>' +
+      '<p style="margin-top:20px;font-size:13px;color:var(--hint);line-height:1.6">업체는 ' + (sell ? '매입 제안을 무료로 보낼 수 있어요 (하루 3건)' : '견적을 보낼 수 있어요' + (PS.noPay ? '' : ' (무료 30일 3건, 멤버십은 무제한)')) + '. 올린 분의 연락처는 공개되지 않고, 마음에 드는 ' + (sell ? '제안' : '견적') + '이 있으면 올린 분이 채팅을 시작해요. ' + (sell ? '' : '<a href="/pricing#quote" style="font-weight:700;text-decoration:underline">업체 요금 안내</a>') + '</p>' +
       '<div style="height:24px"></div>';
     var q = sb.from('rfq_requests').select('id,kind,title,category,region,quantity,budget,reason,status,quote_count,expires_at,created_at')
       .eq('kind', kind).eq('status', 'open').gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false }).limit(50);
@@ -276,7 +276,7 @@
     openSheet('<h3 style="font-size:19px;font-weight:800;margin:4px 4px 0">견적을 더 보내려면</h3>' +
       '<p style="font-size:15px;color:var(--sub);line-height:1.6;margin:8px 4px 0">무료 견적(30일 3건)을 다 썼어요. 아래 중 하나로 계속 보낼 수 있어요. 가격은 부가세 별도예요.</p>' +
       '<div class="deal-calc" style="margin-top:14px">' +
-        '<div><span><b>사업자 구독</b> · 견적 무제한, 물건 무제한 올리기</span><span>월 3만 원</span></div>' +
+        '<div><span><b>멤버십</b> · 견적 무제한, 물건 무제한 올리기</span><span>월 3만 원</span></div>' +
         '<div><span><b>견적권 10장</b> · 기간 제한 없음</span><span>1만 원</span></div></div>' +
       '<a class="btn" href="' + href + '" style="margin-top:18px" onclick="PS.track(\'rfq_plan_sheet\',{to:\'premium\'})">구독·견적권 고르기</a>' +
       '<button type="button" class="btn white" data-close style="margin-top:8px">닫기</button>');
@@ -343,12 +343,12 @@
       } else if (qt.left === 0 && !qt.credits) {
         html +='<div class="box" style="background:var(--primary-light);border-color:var(--primary)"><h3>' +
             '최근 30일 무료 ' + W.quote + ' ' + qt.limit + '건을 다 썼어요</h3>' +
-          '<p>사업자 구독이나 견적권이 있으면 계속 보낼 수 있어요.</p>' +
+          '<p>멤버십이나 견적권이 있으면 계속 보낼 수 있어요.</p>' +
           '<button type="button" class="btn" id="upsellBtn">구독·견적권 보기</button></div>';
         showPlans = true;
       } else {
         html += '<div class="box"><h3>' + PS.esc(qt.business_name) + '(으)로 ' + W.send + '</h3>' +
-          '<p>' + (S ? '무료 · 오늘 ' + qt.left + '건 남음 (하루 ' + qt.limit + '건)' : qt.left < 0 ? '사업자 구독: 무제한' : qt.left > 0 ? TN[qt.tier] + ' ' + qt.left + '건 남음 (30일 기준)' : ticket + ' 1장을 써요 (' + qt.credits + '장 남음)') +
+          '<p>' + (S ? '무료 · 오늘 ' + qt.left + '건 남음 (하루 ' + qt.limit + '건)' : qt.left < 0 ? '멤버십: 무제한' : qt.left > 0 ? TN[qt.tier] + ' ' + qt.left + '건 남음 (30일 기준)' : ticket + ' 1장을 써요 (' + qt.credits + '장 남음)') +
             ' · ' + W.who + ' 마음에 들면 채팅을 시작해요</p>' +
           '<label class="f-l">' + W.price + ' <small>(선택, 원) 비우면 가격 협의</small><input class="input" id="qPrice" inputmode="numeric" maxlength="14" placeholder="' + (S ? '예) 25000000' : '예) 1400000') + '"></label>' +
           '<label class="f-l">' + W.leadL + ' <small>(선택)</small><input class="input" id="qLead" maxlength="30" placeholder="' + W.leadPh + '"></label>' +

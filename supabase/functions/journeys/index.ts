@@ -43,16 +43,16 @@ const JOURNEYS: Journey[] = [
     key: "premium_expiring", kind: "info",
     // 유료 플랜이 끝나 감 / 첫 달 무료·초대 보상이 끝나 감 (카드 정기결제를 등록했으면 결제 예정 안내)
     build: (d) => d.auto ? {
-      title: `${d.until}에 사업자 구독 33,000원이 결제돼요`,
+      title: `${d.until}에 멤버십 33,000원이 결제돼요`,
       body: "등록한 카드로 33,000원(부가세 포함)이 자동 결제되고 한 달 이어져요. 원하지 않으면 그 전에 구독 화면에서 해지해 주세요.",
       path: "/biz-premium", cta: "정기결제 확인하기", email: true,
     } : ({
       title: d.paid
-        ? `${clip(d.name, 20)} 사업자 구독이 ${d.until}에 끝나요`
+        ? `${clip(d.name, 20)} 멤버십이 ${d.until}에 끝나요`
         : `${clip(d.name, 20)} 무료 혜택이 ${d.until}에 끝나요`,
       body: d.paid
         ? "끝나면 올린 물건이 숨겨지고 견적은 30일 3건으로 돌아가요. 연장 신청 후 입금하면 끊기지 않고 이어져요."
-        : "끝나면 올린 물건이 숨겨지고 견적은 30일 3건으로 돌아가요. 사업자 구독(월 3만 원, 부가세 별도)으로 이어서 팔 수 있어요.",
+        : "끝나면 올린 물건이 숨겨지고 견적은 30일 3건으로 돌아가요. 멤버십(월 3만 원, 부가세 별도)으로 이어서 팔 수 있어요.",
       path: d.business_id ? `/biz-premium?id=${d.business_id}` : "/biz-premium", cta: d.paid ? "구독 연장하기" : "구독 보기", email: true,
     }),
   },
@@ -101,7 +101,7 @@ const JOURNEYS: Journey[] = [
     key: "biz_upsell", kind: "ads",
     build: (d) => ({
       title: `${clip(d.name, 20)}, 조회 ${d.views_total}회를 넘었어요`,
-      body: "사업자 구독(월 3만 원, 부가세 별도)이면 동네 업체 맨 앞에 고정되고 매일 자동으로 끌어올려지며, 견적을 제한 없이 보낼 수 있어요.",
+      body: "멤버십(월 3만 원, 부가세 별도)이면 동네 업체 맨 앞에 고정되고 매일 자동으로 끌어올려지며, 견적을 제한 없이 보낼 수 있어요.",
       path: `/biz-premium?id=${d.business_id}`, cta: "구독 알아보기", email: true,
     }),
   },
