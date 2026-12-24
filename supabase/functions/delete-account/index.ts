@@ -52,6 +52,14 @@ Deno.serve(async (req) => {
   if (sErr) { console.error("settlements", sErr); return json({ code: "failed" }, 500); }
   if (pending && pending.length) return json({ code: "orders_in_progress" }, 409);
 
+  // 올린 서류(사업자등록증 등)와 프로필 사진 파일. 모두 '내 id/파일이름' 으로 저장되어 있음
+  for (const bucket of ["biz-docs", "biz-certs", "avatars"]) {
+    const { data: files, error: lErr } = await admin.storage.from(bucket).list(uid, { limit: 1000 });
+    const paths = (files || []).filter((f) => f.id).map((f) => `${uid}/${f.name}`);
+    const { error: fErr } = lErr || !paths.length ? { error: lErr } : await admin.storage.from(bucket).remove(paths);
+    if (fErr) { console.error("files", bucket, fErr); return json({ code: "failed", step: "files" }, 500); }
+  }
+
   const now = new Date().toISOString();
   const steps: [string, PromiseLike<{ error: unknown }>][] = [
     ["subscriptions", admin.from("biz_subscriptions")
@@ -68,6 +76,12 @@ Deno.serve(async (req) => {
     ["keyword_alerts", admin.from("keyword_alerts").delete().eq("profile_id", uid)],
     ["notifications", admin.from("notifications").delete().eq("profile_id", uid)],
     ["push_subscriptions", admin.from("push_subscriptions").delete().eq("profile_id", uid)],
+    ["rfq", admin.from("rfq_requests").update({ status: "closed" }).eq("buyer_id", uid).eq("status", "open")],
+    ["company_profiles", admin.from("company_profiles").delete().eq("profile_id", uid)],
+    ["support_alerts", admin.from("support_alerts").delete().eq("profile_id", uid)],
+    ["support_alert_sent", admin.from("support_alert_sent").delete().eq("profile_id", uid)],
+    ["marketing_consents", admin.from("marketing_consents").delete().eq("profile_id", uid)],
+    ["journey_sends", admin.from("journey_sends").delete().eq("profile_id", uid)],
   ];
   for (const [name, run] of steps) {
     const { error } = await run;
