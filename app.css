@@ -186,6 +186,11 @@ p{margin:0;}
 .search input{flex:1;border:none;background:none;font-size:18px;min-width:0;}
 .search input:focus{outline:none;}
 .search .si{font-size:20px;}
+/* 검색창 왼쪽 노란 구독 버튼 (홈·상점). PC 는 상단 헤더의 .tb-sub */
+.search-row{display:flex;gap:8px;}
+.search-row .search{flex:1;min-width:0;}
+.sub-btn{display:flex;align-items:center;justify-content:center;flex-shrink:0;height:56px;padding:0 18px;border-radius:16px;background:var(--primary);color:var(--text);font-size:17px;font-weight:800;}
+.sub-btn:active{background:var(--primary-press);}
 
 /* 빈 화면 / 로딩 */
 .empty{padding:60px 16px;text-align:center;color:var(--sub);}
@@ -313,7 +318,7 @@ p{margin:0;}
    - 하단 탭바 → 상단 헤더 (로고 · 메뉴 · 검색)
    - 바탕과 헤더는 화면 폭 전체, 내용은 페이지 성격에 맞는 폭으로 가운데 (기본 640px, html.pc-wide 는 1120px)
    --tabbar-h 를 0 으로 두면 탭바 높이만큼 띄우던 계산이 전부 그대로 맞는다. */
-.tabbar .tb-logo,.tabbar .tb-search{display:none;}
+.tabbar .tb-logo,.tabbar .tb-search,.tabbar .tb-sub{display:none;}
 @media (min-width:1101px){
   :root{--app-w:640px;--tabbar-h:0px;--head-h:68px;--wide-w:1120px;}
   html.pc-wide{--app-w:var(--wide-w);}
@@ -333,6 +338,7 @@ p{margin:0;}
   .tabbar{top:0;bottom:auto;height:var(--head-h);max-width:none;padding:0 40px;
     display:flex;align-items:center;gap:4px;border-top:none;border-bottom:1px solid var(--line);}
   .tabbar a{flex-direction:row;gap:6px;height:44px;padding:0 14px;border-radius:12px;font-size:16px;font-weight:700;color:var(--sub);transition:background .15s ease,color .15s ease;}
+  .tabbar a{white-space:nowrap;flex-shrink:0;}
   .tabbar a:hover{background:var(--bg);color:var(--text);}
   .tabbar a.on{background:var(--primary-light);}
   .tabbar a .ti .i3d{width:24px !important;height:24px !important;}
@@ -341,7 +347,10 @@ p{margin:0;}
   .tabbar .tb-logo{display:flex;padding:0;margin-right:20px;height:auto;border-radius:0;}
   .tabbar .tb-logo:hover{background:none;}
   .tabbar .tb-logo img{height:22px;width:auto;}
-  .tabbar .tb-search{display:flex;margin-left:auto;width:320px;height:44px;padding:0 16px;border-radius:22px;}
+  .tabbar .tb-sub{display:flex;margin-left:auto;padding:0 20px;border-radius:22px;background:var(--primary);color:var(--text);font-weight:800;white-space:nowrap;}
+  .tabbar .tb-sub:hover{background:var(--primary-press);}
+  .tabbar .tb-search{display:flex;margin-left:8px;flex:0 1 320px;width:320px;min-width:0;height:44px;padding:0 16px;border-radius:22px;}
+  html.no-pay .tabbar .tb-search{margin-left:auto;} /* 앱에서는 구독 버튼이 없음 */
   .tabbar .tb-search input{font-size:16px;}
 
   /* 마우스용 반응 */
