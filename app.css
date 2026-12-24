@@ -405,13 +405,13 @@ p{margin:0;}
 .legal-tabs a{flex-shrink:0;padding:9px 14px;border-radius:999px;background:var(--bg);font-size:14px;font-weight:700;color:var(--sub);text-decoration:none;}
 .legal-tabs a.on{background:var(--text);color:#fff;}
 .legal-date{font-size:13px;color:var(--hint);margin-top:12px;}
-.legal-sum{margin-top:12px;padding:18px 20px;border-radius:16px;background:var(--primary-light);}
-.legal-sum b{display:block;font-size:16px;font-weight:800;color:var(--text);}
-.legal-sum ul{margin:8px 0 0;}
 .legal-toc{margin-top:12px;padding:16px 20px;border-radius:16px;border:1px solid var(--line);font-size:14px;}
 .legal-toc b{display:block;font-size:15px;font-weight:800;}
-.legal-toc ol{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:2px;}
-.legal-toc a{display:block;padding:4px 0;color:var(--sub);text-decoration:none;}
+.legal-toc ol{margin:6px 0 0;padding:0;list-style:none;}
+.legal-toc li{margin:0;break-inside:avoid;}
+.legal-doc .eff{color:var(--sub);font-size:.93em;}
+@media (min-width:700px){.legal-toc ol{columns:2;column-gap:24px;}}
+.legal-toc a{display:block;padding:3px 0;color:var(--sub);text-decoration:none;}
 .legal-toc a:hover{text-decoration:underline;}
 /* 결제 시험 기간 알림, 심사용 계정 안내 */
 .test-note{margin-bottom:12px;padding:14px 16px;border-radius:14px;background:#FFF4D6;color:#7A5200;font-size:14px;line-height:1.5;font-weight:600;}
