@@ -67,8 +67,9 @@
   PS.ready.then(async function (user) {
     if (!user) return PS.goLogin();
     var cols = 'id,title,price,description,condition,usage_period,category_id,status,seller_profile_id,product_images(id,url,sort_order)';
-    var r = await PS.selectProduct(cols, ['options', 'shipping_fee'], id);
+    var r = await PS.selectProduct(cols, ['options', 'shipping_fee', 'price_vat', 'tax_invoice', 'seller_type'], id);
     form.hasOptions = r.extras.indexOf('options') >= 0;
+    form.hasTax = r.extras.indexOf('seller_type') >= 0;
     form.hasShip = r.extras.indexOf('shipping_fee') >= 0;
     product = r.data;
     if (!product || product.status === 'deleted') return fail('물건을 찾을 수 없어요');
@@ -83,6 +84,9 @@
     form.price = product.price || 0;
     form.ship = Number(product.shipping_fee) || 0;
     form.shipSep = form.ship > 0;
+    form.business = product.seller_type === 'business';
+    form.vat = product.price_vat || '';
+    form.invoice = product.tax_invoice == null ? '' : product.tax_invoice ? '1' : '0';
     form.desc = product.description || '';
     form.usage = product.usage_period || '';
     form.condition = product.condition || '';
@@ -113,16 +117,18 @@
       '<label class="field"><span>품명</span><input class="input" id="fName" maxlength="80" placeholder="예) 직압식 샌딩건 P1 SET" value="' + PS.esc(form.name) + '"></label>' +
       '<div class="field"><span>규격 <small style="color:var(--hint);font-weight:500">(안 써도 돼요)</small></span>' + specRows() +
         '<button type="button" class="btn white small" id="addSpec" style="margin-top:8px">' + PS.icon('plus', 18) + ' 규격 추가</button>' +
-        '<p class="hint">규격을 2개 이상 쓰면 사는 사람이 골라서 구매해요. 규격별 가격을 비워 두면 아래 기본 가격으로 팔아요.</p></div>' +
+        '<p class="hint">규격을 2개 이상 쓰면 사는 사람이 가격을 비교해 볼 수 있어요. 규격별 가격을 비워 두면 아래 기본 가격으로 팔아요.</p></div>' +
       '<div class="field"><span>' + (form.specs.length > 1 ? '기본 가격' : '가격') + '</span>' +
         '<div class="price-row"><input class="input" id="fPrice" inputmode="numeric" placeholder="숫자만 써 주세요" value="' + (form.price ? form.price.toLocaleString('ko-KR') : '') + '"' + (form.price ? '' : ' disabled') + '><span>원</span></div>' +
         '<p class="hint" id="priceHint"></p>' +
         '<label class="chk"><input type="checkbox" id="fNego"' + (form.price ? '' : ' checked') + '> 가격 협의 (가격을 정하지 않고 문의 받기)</label></div>' +
+      (form.business ? '<div class="field"><span>부가세</span><div class="chip-grid">' + chips(PS.VAT, 'vat') + '</div></div>' +
+        '<div class="field"><span>세금계산서</span><div class="chip-grid">' + chips({ '1': '발행 가능', '0': '발행 안 됨' }, 'invoice') + '</div></div>' : '') +
       '<div class="field"><span>배송비</span><div class="chip-grid">' +
         '<button type="button" class="chip ship-opt' + (form.shipSep ? '' : ' on') + '" data-sep="0">배송비 포함</button>' +
         '<button type="button" class="chip ship-opt' + (form.shipSep ? ' on' : '') + '" data-sep="1">배송비 별도</button></div>' +
         (form.shipSep ? '<div class="price-row" style="margin-top:8px"><input class="input" id="fShip" inputmode="numeric" placeholder="예) 3,000" value="' + (form.ship ? form.ship.toLocaleString('ko-KR') : '') + '"><span>원</span></div>' +
-          '<p class="hint">사는 사람이 결제할 때 물건 가격에 더해져요</p>' : '<p class="hint">물건 가격에 배송비가 들어 있어요</p>') + '</div>' +
+          '<p class="hint">물건 화면에 배송비가 따로 표시돼요</p>' : '<p class="hint">물건 가격에 배송비가 들어 있어요</p>') + '</div>' +
       '<label class="field"><span>설명</span><textarea class="textarea" id="fDesc" maxlength="3000" placeholder="물건 설명, 사양, 규격을 자유롭게 써 주세요">' + PS.esc(form.desc) + '</textarea></label>' +
       '<div class="field"><span>분류</span><div class="chip-grid">' + chips(catMap, 'category') + '</div></div>' +
       '<div class="field"><span>얼마나 썼나요?</span><div class="chip-grid">' + chips(PS.USAGE, 'usage') + '</div></div>' +
@@ -279,6 +285,8 @@
     var allPriced = options.length && options.every(function (o) { return o.price > 0; });
     if (!nego && !form.price && allPriced) form.price = Math.min.apply(null, options.map(function (o) { return o.price; })); // 목록에는 가장 싼 값
     if (!nego && !form.price) return PS.toast('가격을 쓰거나 "가격 협의"를 눌러 주세요');
+    if (form.business && !nego && !form.vat) return PS.toast('부가세 포함인지 별도인지 골라 주세요');
+    if (form.business && !form.invoice) return PS.toast('세금계산서를 발행할 수 있는지 골라 주세요');
     if (form.shipSep && !form.ship) return PS.toast('배송비를 써 주세요 (없으면 "배송비 포함")');
     if (form.shipSep && !form.hasShip) PS.toast('배송비 별도는 SQL을 실행한 뒤부터 적용돼요');
     if (options.length && !form.hasOptions) PS.toast('규격 고르기는 SQL을 실행한 뒤부터 적용돼요');
@@ -321,6 +329,7 @@
       };
       if (form.hasOptions) payload.options = options;
       if (form.hasShip) payload.shipping_fee = form.shipSep ? form.ship : 0;
+      if (form.hasTax && form.business) { payload.price_vat = form.vat || null; payload.tax_invoice = form.invoice === '1'; }
       var r = await sb.from('products').update(payload).eq('id', id);
       if (r.error) throw r.error;
       PS.toast('저장했어요!');

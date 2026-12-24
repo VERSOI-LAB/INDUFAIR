@@ -41,29 +41,22 @@
   <main class="page">
     <section class="pr-hero">
       <h2>손님은 먼저 보게, 일감은 먼저 잡게</h2>
-      <p>공구상·수리업체·중고기계 매입 업체를 위한 서비스예요. 필요한 것만 골라 계좌이체로 사면 되고, 자동 결제는 없어요. 세금계산서는 입금 확인 뒤 자동으로 발행돼요.</p>
-      <span class="free">업체 소개를 올리면 처음 30일은 프로 혜택 무료</span>
+      <p>공구상·수리업체·중고기계 매입 업체를 위한 서비스예요. 계좌이체로 내고, 자동 결제는 없어요. 세금계산서는 입금 확인 뒤 발행해 드려요.</p>
+      <span class="free">첫 달 무료 · 처음 물건이나 업체 소개를 올린 날부터</span>
     </section>
 
     <h2 class="pr-h">이럴 때 쓰세요</h2>
     <p class="pr-sub">가격은 모두 부가세 별도예요.</p>
 
     <div class="pr-card" id="pro">
-      <div class="when">손님이 우리 업체를 먼저 보게 하고 싶다면</div>
-      <h3>프로 플랜 <span id="p-pro_1">월 3만 원</span></h3>
+      <div class="when">사업자로 물건을 팔고 싶다면</div>
+      <h3>사업자 구독 <span id="p-pro_1">월 3만 원</span></h3>
       <ul>
+        <li>물건을 개수 제한 없이 올리기 (구독이 끝나면 숨겨지고, 다시 시작하면 그대로 보여요)</li>
+        <li>구해요 견적 무제한</li>
+        <li>거래 수수료 없음. 채팅으로 정하고 직접 거래해요</li>
         <li>동네 업체 목록 맨 앞에 고정</li>
         <li>내 물건 매일 자동 끌어올리기, 추천 물건 4개 노출</li>
-        <li>구해요 견적 30일 30건</li>
-      </ul>
-    </div>
-
-    <div class="pr-card" id="biz">
-      <div class="when">구해요 견적을 많이 보내는 업체라면</div>
-      <h3>비즈 플랜 <span id="p-biz_1">월 9만 원</span></h3>
-      <ul>
-        <li>프로 플랜의 노출 혜택 전부</li>
-        <li>구해요 견적 무제한</li>
       </ul>
     </div>
 
@@ -72,7 +65,7 @@
       <h3>견적권 10장 <span id="p-quote_10">2만 원</span></h3>
       <ul>
         <li>무료로 보낼 수 있는 견적(30일 3건)을 다 쓴 뒤 1건에 1장</li>
-        <li>플랜 없이도 쓸 수 있고, 기간 제한 없이 남은 장수가 유지돼요</li>
+        <li>구독 없이도 쓸 수 있고, 기간 제한 없이 남은 장수가 유지돼요</li>
       </ul>
       <a class="link" href="/rfq">지금 올라온 구해요 요청 보기 ›</a>
     </div>
@@ -81,9 +74,8 @@
       <div class="when">공장 설비 매물을 먼저 잡고 싶은 매입 업체라면</div>
       <h3>설비 처분 매입 제안 <span>무료</span></h3>
       <ul>
-        <li>폐업·이전·설비 교체로 공장이 올린 설비 처분 요청에 매입가를 제안해요. 업체 소개가 있으면 플랜 없이 하루 3건까지 무료예요</li>
-        <li>마음에 든 공장이 거래를 요청하면 안전결제로 결제하고, 설비를 넘겨받은 뒤 구매 확정해요. 매입하는 쪽 수수료는 없어요</li>
-        <li>중개 수수료 5%는 처분한 판매자가 내요 (정산할 때 빼요)</li>
+        <li>폐업·이전·설비 교체로 공장이 올린 설비 처분 요청에 매입가를 제안해요. 업체 소개가 있으면 구독 없이 하루 3건까지 무료예요</li>
+        <li>마음에 든 공장이 채팅을 시작하면 조건을 정해 직접 거래해요. 수수료는 없어요</li>
       </ul>
       <a class="link" href="/rfq?k=sell">지금 처분 중인 설비 보기 ›</a>
     </div>
@@ -102,21 +94,22 @@
     <table class="pr-table" id="priceTable">
       <thead><tr><th>상품</th><th>내용</th><th style="text-align:right">가격(부가세 별도)</th></tr></thead>
       <tbody>
-        <tr><td>무료</td><td>견적 30일 3건, 매입 제안 하루 3건</td><td class="n">0원</td></tr>
+        <tr><td>무료</td><td>개인 물건 5개까지, 견적 30일 3건, 매입 제안 하루 3건</td><td class="n">0원</td></tr>
         <tr><td colspan="3" style="color:var(--sub)">가격을 불러오는 중이에요</td></tr>
       </tbody>
     </table>
 
     <h2 class="pr-h">자주 묻는 질문</h2>
     <div class="faq">
-      <details><summary>어떻게 결제하나요?</summary><p>상품을 고르면 계좌번호와 입금자명 코드가 나와요. 그대로 입금하면 한국시간 오전 7시~밤 11시에는 10분 안팎으로 자동 확인돼서 바로 적용되고, 알림이 와요. 밤사이 입금은 아침에 확인돼요.</p></details>
-      <details><summary>자동으로 결제되나요?</summary><p>아니요. 플랜이 끝나기 3일 전에 알려 드리고, 연장하고 싶을 때만 다시 입금하면 돼요.</p></details>
-      <details><summary>세금계산서는요?</summary><p>입금이 확인되면 사업자 정보로 전자세금계산서가 자동 발행돼요.</p></details>
+      <details><summary>어떻게 결제하나요?</summary><p>신청하면 계좌번호와 입금자명 코드가 나와요. 그대로 입금하면 확인한 뒤 바로 적용돼요. 카드 결제는 받지 않아요.</p></details>
+      <details><summary>자동으로 결제되나요?</summary><p>아니요. 구독이 끝나기 3일 전에 알려 드리고, 연장하고 싶을 때만 다시 입금하면 돼요.</p></details>
+      <details><summary>세금계산서는요?</summary><p>입금이 확인되면 사업자 정보로 전자세금계산서를 발행해 메일로 보내 드려요.</p></details>
       <details><summary>환불되나요?</summary><p>환불 기준은 <a href="/terms">이용약관</a> 제17조에 있어요. 환불을 원하시면 고객센터로 말씀해 주세요.</p></details>
-      <details><summary>업체 소개가 없으면요?</summary><p>유료 서비스는 업체 소개를 올린 분만 살 수 있어요. 아래 버튼을 누르면 업체 소개 만들기로 이어지고, 만들면 30일 프로 혜택이 바로 시작돼요.</p></details>
+      <details><summary>개인도 내야 하나요?</summary><p>아니요. 개인은 한 번에 5개까지 무료로 팔 수 있어요. 사업자 인증을 한 계정만 구독이 필요해요.</p></details>
+      <details><summary>언제부터 내나요?</summary><p>처음 물건이나 업체 소개를 올린 날부터 30일은 무료이고, 2027년 2월 1일 전에는 모든 사업자가 무료예요.</p></details>
     </div>
 
-    <div class="pr-cta"><a class="btn" id="ctaBtn" href="/biz/new">내 업체로 시작하기</a></div>
+    <div class="pr-cta"><a class="btn" id="ctaBtn" href="/biz-premium">구독 시작하기</a></div>
   </main>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -126,7 +119,7 @@
 // 업체 유료 서비스 안내 (가격은 billing_products 에서 읽음 — 가격을 바꾸면 여기도 따라 바뀜)
 (function () {
   var won = function (n) { n = Number(n || 0); return n >= 10000 && n % 10000 === 0 ? (n / 10000).toLocaleString('ko-KR') + '만 원' : n.toLocaleString('ko-KR') + '원'; };
-  var DESC = { plan: function (p) { return (p.tier === 'biz' ? '비즈' : '프로') + ' 혜택 ' + p.months + '개월'; }, pack: function (p) { return p.quote_credits ? '견적 ' + p.quote_credits + '건' : '매입 제안 ' + p.offer_credits + '건'; } };
+  var DESC = { plan: function (p) { return '사업자 혜택 ' + p.months + '개월'; }, pack: function (p) { return p.quote_credits ? '견적 ' + p.quote_credits + '건' : '매입 제안 ' + p.offer_credits + '건'; } };
   PS.track('pricing_view', { hash: location.hash || '' });
 
   sb.from('billing_products').select('*').eq('active', true).in('kind', ['plan', 'pack']).order('sort').then(function (r) {
@@ -137,19 +130,16 @@
       if (el) el.textContent = (p.kind === 'plan' ? '월 ' : '') + won(p.supply_amount);
     });
     var tb = document.querySelector('#priceTable tbody');
-    tb.innerHTML = '<tr><td>무료</td><td>견적 30일 3건, 매입 제안 하루 3건</td><td class="n">0원</td></tr>' + rows.map(function (p) {
+    tb.innerHTML = '<tr><td>무료</td><td>개인 물건 5개까지, 견적 30일 3건, 매입 제안 하루 3건</td><td class="n">0원</td></tr>' + rows.map(function (p) {
       var sale = p.list_supply && p.list_supply > p.supply_amount;
       return '<tr><td>' + PS.esc(p.name) + '</td><td>' + PS.esc((DESC[p.kind] || function () { return ''; })(p)) + '</td><td class="n">' + (sale ? '<s>' + won(p.list_supply) + '</s>' : '') + won(p.supply_amount) + '</td></tr>';
     }).join('');
   });
 
-  // 버튼: 로그인 안 함 → 로그인 / 업체 없음 → 업체 소개 만들기 / 업체 있음 → 그 업체의 플랜·이용권 주문
+  // 버튼: 로그인 안 함 → 로그인 / 로그인 → 구독 화면
   var cta = document.getElementById('ctaBtn');
   PS.ready.then(async function (user) {
     if (!user) { cta.textContent = '로그인하고 시작하기'; return; }
-    var b = await sb.from('businesses').select('id').eq('owner_id', user.id).eq('status', 'active').order('created_at').limit(1);
-    var biz = (b.data || [])[0];
-    if (biz) { cta.href = '/biz-premium?id=' + biz.id; cta.textContent = '플랜·이용권 고르기'; }
   });
   cta.addEventListener('click', function (e) {
     PS.track('pricing_cta', { to: cta.getAttribute('href') });

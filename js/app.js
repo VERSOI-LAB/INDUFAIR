@@ -27,16 +27,10 @@
   // 간편 로그인 버튼(카카오·구글)은 Supabase > Authentication > Sign In / Providers 에서 켜면 로그인 화면에 자동으로 나타난다.
   // (login.html 이 /auth/v1/settings 를 읽음) 이 값은 강제로 카카오 버튼을 보이게 할 때만 true
   PS.KAKAO_LOGIN = false;
-  // 나이스페이먼츠 클라이언트 키 (공개용, 가맹점 관리자 > 개발정보의 clientId). 비어 있으면 안전결제가 꺼진다.
-  //   S1_/S2_ 로 시작: 샌드박스(시험 결제, 돈이 빠져나가지 않음)   R1_/R2_ 로 시작: 운영
-  //   Server 승인 방식 키여야 한다. 서버(Supabase Secrets)에 같은 상점의 NICEPAY_CLIENT_ID·NICEPAY_SECRET_KEY 를 넣는다.
-  //   결제창 → Edge Function nicepay-return 이 금액·서명 확인 후 승인 → /pay-success
-  PS.NICEPAY_CLIENT_ID = 'R2_a837682d7b6e4d1dafc188c7eb780cc1';
-  // 안전결제(구매하기)는 '안전결제 판매자'로 승인된 사업자만 (국세청 계속사업자 + 통신판매업 확인).
-  // 개인(비사업자) 판매자 물건은 채팅으로 직접 거래.
-  // 서버(주문 생성·결제 승인)에서도 같은 조건으로 막으므로 여기는 화면 표시용
-  // 회원 간 안전결제(구매하기·장바구니·주문·정산) 켜기/끄기: 나이스페이먼츠 키를 넣으면 켜진다.
-  //   서버는 20261212_nicepay_safe_pay_on.sql 로 다시 열림. 회사 유료 서비스(업체 플랜·이용권·광고)는 계좌이체 + 팝빌 (20261127_billing.sql)
+  // 회원 간 결제는 하지 않는다 (2026-12-24 종료, PG 심사도 더 받지 않음). 거래는 채팅으로 정하고 당사자끼리 직접.
+  //   키를 비워 두면 결제하기·장바구니·판매자 신청·정산 화면이 모두 숨는다. 서버도 20261224_seller_subscription.sql 에서 막음
+  //   회사가 받는 돈은 사업자 구독·견적권·광고뿐이고 계좌이체로 받는다 (20261127_billing.sql)
+  PS.NICEPAY_CLIENT_ID = '';
   PS.SAFE_PAY = !!PS.NICEPAY_CLIENT_ID;
   var paySellerCache = {};
   PS.paySellers = async function (ids) {
@@ -54,7 +48,7 @@
     if (PS.SAFE_PAY) return false;
     var main = document.querySelector('main') || document.body;
     main.innerHTML = '<div class="empty" style="padding:48px 0">' + PS.sticker('inquiry', 120) +
-      '<b>판매자와 채팅으로 직접 거래해요</b>판다산다는 회원 간 거래의 결제·대금 보관을 하지 않아요.<br>마음에 드는 물건에서 "채팅으로 거래하기"를 눌러 가격·배송·결제 방법을 정해 주세요.' +
+      '<b>판매자와 채팅으로 직접 거래해요</b>판다산다는 회원 간 거래의 결제·대금 보관을 하지 않아요.<br>마음에 드는 물건에서 "채팅하기"를 눌러 가격·배송·결제 방법을 정해 주세요.' +
       '<div style="margin-top:20px;display:grid;gap:8px;max-width:320px;margin-left:auto;margin-right:auto"><a class="btn" href="/buy">물건 보러 가기</a><a class="btn white" href="/policy">안전한 직거래 안내</a></div></div>';
     return true;
   };
@@ -230,6 +224,24 @@
     if (!prices.length) return PS.won(0);
     var min = Math.min.apply(null, prices), max = Math.max.apply(null, prices);
     return PS.won(min) + (max > min ? '~' : '');
+  };
+  // 사업자 물건의 부가세·세금계산서 (products.price_vat, tax_invoice)
+  PS.VAT = { included: '부가세 포함', excluded: '부가세 별도' };
+  PS.vatLabel = function (p) { return (p && PS.VAT[p.price_vat]) || ''; };
+  PS.invoiceLabel = function (p) { return !p || p.tax_invoice == null ? '' : p.tax_invoice ? '세금계산서 발행 가능' : '세금계산서 발행 안 됨'; };
+  // 내가 지금 물건을 올릴 수 있는지 { business, can_sell, selling, limit, until, paid } (사업자는 구독, 개인은 5개까지)
+  PS.mySeller = async function () { var r = await sb.rpc('my_seller'); return r.error ? null : r.data; };
+  // 물건 올리기·다시 판매가 막혔을 때 (DB 트리거 products_plan_guard 의 오류). 막힌 게 아니면 false
+  PS.sellBlocked = function (err) {
+    var m = String((err && err.message) || '');
+    if (m.indexOf('need_plan') !== -1) {
+      if (PS.noPay) PS.toast('지금은 사업자 물건을 새로 올릴 수 없어요. 고객센터로 문의해 주세요');
+      else if (confirm('무료 기간이나 구독이 끝났어요.\n사업자 구독(월 3만 원, 부가세 별도)을 시작하면 물건을 올릴 수 있어요. 구독 화면으로 갈까요?')) location.href = '/biz-premium';
+      return true;
+    }
+    if (m.indexOf('personal_limit') !== -1) { PS.toast('개인은 한 번에 5개까지 팔 수 있어요. 팔린 물건을 판매완료로 바꿔 주세요'); return true; }
+    if (m.indexOf('need_verify') !== -1) { PS.toast('사업자로 팔려면 사업자 인증을 먼저 해 주세요'); return true; }
+    return false;
   };
   // 배송비: 0이면 포함(무료), 아니면 별도. 판매자가 정한 기준 금액(min) 이상 같이 사면 무료
   PS.shipLabel = function (p, min) {
@@ -1101,15 +1113,15 @@
         '사업장 주소 ' + b.address + '<br>' +
         '전화 <a href="tel:' + b.phone + '">' + b.phone + '</a> · 이메일 <a href="mailto:' + b.email + '">' + b.email + '</a></p>' +
       '<p>판다산다는 회사가 직접 판매하는 유료 서비스를 제외하고는 통신판매중개자로서 거래 당사자가 아니며, 회원이 올린 물건 정보와 거래에 대한 책임은 해당 판매자에게 있습니다.</p>' +
-      '<p class="links"><a href="/terms">' + (PS.policyNoticeOn() ? '<strong>이용약관</strong> (11.29 변경)' : '이용약관') + '</a><a href="/privacy' + (PS.policyNoticeOn() ? '#notice' : '') + '"><strong>개인정보처리방침</strong>' +
-        (PS.policyNoticeOn() ? ' (11.29 변경)' : '') + '</a><a href="/policy">거래·환불 안내</a></p>';
+      '<p class="links"><a href="/terms">' + (PS.policyNoticeOn() ? '<strong>이용약관</strong> (변경 안내)' : '이용약관') + '</a><a href="/privacy' + (PS.policyNoticeOn() ? '#notice' : '') + '"><strong>개인정보처리방침</strong>' +
+        (PS.policyNoticeOn() ? ' (변경 안내)' : '') + '</a><a href="/policy">거래·환불 안내</a></p>';
     PS.renderPolicyNotice();
   };
 
   // ---- 개인정보처리방침 변경 공지 (방침 "적용일 7일 전부터 서비스 화면에 알립니다") ----
-  //   2026-11-22 공지 → 11-29 시행. 시행 1주 뒤(12-06)까지 홈 위쪽 띠 + 하단 링크 표시. 띠는 닫으면 그 브라우저에서 다시 안 보임
+  //   2026-12-24 공지 → 사업자 구독 2027-02-01 시행(30일 전 공지). 시행 1주 뒤까지 홈 위쪽 띠 + 하단 링크 표시. 띠는 닫으면 그 브라우저에서 다시 안 보임
   //   다음에 방침을 바꿀 때는 POLICY_NOTICE 의 날짜·문구만 바꾸면 됨
-  var POLICY_NOTICE = { id: '2026-11-29b', until: '2026-12-06', href: '/terms#c9', text: '이용약관·개인정보처리방침이 11월 29일부터 바뀌어요 (회원 간 안전결제 종료 → 채팅으로 직접 거래, 간편 가입 항목 추가)' };
+  var POLICY_NOTICE = { id: '2027-02-01', until: '2027-02-07', href: '/terms#c9', text: '회원 간 거래는 채팅으로 직접 해요. 2027년 2월 1일부터 사업자가 물건을 팔려면 구독(첫 달 무료, 월 3만 원·부가세 별도)이 필요해요. 개인은 5개까지 무료예요' };
   PS.policyNoticeOn = function () { return PS.todayKST() <= POLICY_NOTICE.until; };
   PS.renderPolicyNotice = function () {
     if (location.pathname !== '/' || !PS.policyNoticeOn() || document.getElementById('policyNotice')) return;
@@ -1118,10 +1130,12 @@
     var page = document.querySelector('.page');
     if (!page) return;
     var bar = document.createElement('div');
+    // 안드로이드 앱에서는 가격을 보여 주지 않음 (PS.noPay)
+    var noticeText = PS.noPay ? '이용약관·개인정보처리방침이 바뀌어요 (회원 간 거래는 채팅으로 직접 거래, 사업자 판매 조건)' : POLICY_NOTICE.text;
     bar.id = 'policyNotice';
     bar.setAttribute('role', 'note');
     bar.style.cssText = 'display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;padding:12px 14px;border-radius:12px;background:#FFF6DD;border:1px solid #FBE3A6;font-size:14px;line-height:1.5;';
-    bar.innerHTML = '<a href="' + (POLICY_NOTICE.href || '/privacy#notice') + '" style="flex:1;color:var(--text)">📢 ' + PS.esc(POLICY_NOTICE.text) + ' <u>자세히</u></a>' +
+    bar.innerHTML = '<a href="' + (POLICY_NOTICE.href || '/privacy#notice') + '" style="flex:1;color:var(--text)">📢 ' + PS.esc(noticeText) + ' <u>자세히</u></a>' +
       '<button type="button" aria-label="공지 닫기" style="flex-shrink:0;color:var(--sub);font-size:18px;line-height:1;padding:2px 4px">✕</button>';
     bar.querySelector('button').onclick = function () { try { localStorage.setItem(key, '1'); } catch (e) {} bar.remove(); };
     page.insertBefore(bar, page.firstChild);

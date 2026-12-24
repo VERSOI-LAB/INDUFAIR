@@ -111,10 +111,18 @@
 
   <!-- 1. 사진 -->
   <section class="step on" data-step="1">
+    <div id="sellerGate" hidden></div>
     <div id="pickView">
       <img src="/이미지/web/panda-sell.jpg" alt="" width="600" height="800" style="width:min(240px, 62vw, 28vh);margin:0 auto 16px;border-radius:20px">
       <h2 class="q">무엇을 팔까요?</h2>
       <p class="q-sub">사진만 찍으면 AI가 무슨 물건인지 알아봐요</p>
+      <div class="field" id="whoField" style="margin-top:16px" hidden><span>누가 파나요?</span>
+        <div class="chip-grid" id="whoChips">
+          <button type="button" class="chip on" data-who="personal" aria-pressed="true">개인</button>
+          <button type="button" class="chip" data-who="business" aria-pressed="false">사업자</button>
+        </div>
+      </div>
+      <p class="bg-hint" style="text-align:left" id="whoHint" hidden></p>
       <div class="pick">
         <button type="button" class="big-btn sell" id="camBtn">
           <span class="bi" aria-hidden="true"><i data-icon3d="camera" data-size="44"></i></span><div><b>사진 찍기</b><span>카메라로 바로 찍어요</span></div>
@@ -169,6 +177,21 @@
       <button type="button" data-add="10000000">+1000만</button>
       <button type="button" data-add="0" style="background:none;color:var(--sub)">지우기</button>
     </div>
+    <div id="taxFields" hidden>
+      <div class="field" style="margin-top:28px"><span>부가세</span>
+        <div class="chip-grid" id="vatChips">
+          <button type="button" class="chip" data-v="included" aria-pressed="false">부가세 포함</button>
+          <button type="button" class="chip" data-v="excluded" aria-pressed="false">부가세 별도</button>
+        </div>
+        <p class="bg-hint" style="text-align:left" id="vatHint">위 가격에 부가세가 들어 있는지 골라 주세요</p>
+      </div>
+      <div class="field"><span>세금계산서</span>
+        <div class="chip-grid" id="invChips">
+          <button type="button" class="chip" data-v="1" aria-pressed="false">발행 가능</button>
+          <button type="button" class="chip" data-v="0" aria-pressed="false">발행 안 됨</button>
+        </div>
+      </div>
+    </div>
     <div class="field" style="margin-top:28px"><span>배송비</span>
       <div class="chip-grid" id="shipChips">
         <button type="button" class="chip on" data-sep="0">배송비 포함</button>
@@ -180,7 +203,7 @@
     <div class="field" style="margin-top:28px"><span>규격 <small style="color:var(--hint);font-weight:500">(안 써도 돼요)</small></span>
       <div id="specBox"></div>
       <button type="button" class="btn white small" id="addSpec" style="margin-top:8px"><i data-icon="plus" data-size="18"></i> 규격 추가</button>
-      <p class="bg-hint" style="text-align:left">규격을 2개 이상 쓰면 사는 사람이 골라서 구매해요. 규격별 가격을 비우면 위 가격으로 팔아요.</p>
+      <p class="bg-hint" style="text-align:left">규격을 2개 이상 쓰면 사는 사람이 가격을 비교해 볼 수 있어요. 규격별 가격을 비우면 위 가격으로 팔아요.</p>
     </div>
     <div class="suggest" id="suggest" hidden></div>
   </section>
@@ -227,18 +250,6 @@
     </div>
   </section>
 
-  <!-- 물건을 올린 뒤: 안전결제 판매자 신청 안내 (나중에 / 신청하기) -->
-  <div class="sheet-bg" id="payBg"></div>
-  <div class="sheet" id="paySheet" role="dialog" aria-label="안전결제 판매자 신청">
-    <div class="handle"></div>
-    <h3 id="payTitle" style="font-size:19px;font-weight:800;margin:4px 4px 0">안전결제로도 팔아 보세요</h3>
-    <p id="payText" style="font-size:15px;color:var(--sub);line-height:1.6;margin:8px 4px 0"></p>
-    <div style="display:flex;gap:8px;margin-top:20px">
-      <button type="button" class="btn white" id="payLater">나중에</button>
-      <a class="btn" id="payApply" href="/pay-seller">신청하기</a>
-    </div>
-  </div>
-
   <div class="footer over-tabbar" id="footer">
     <button type="button" class="btn gray" id="prevBtn" hidden>이전</button>
     <button type="button" class="btn" id="nextBtn" disabled>다음</button>
@@ -258,6 +269,8 @@
   var ai = { state: 'idle', result: null };   // idle | loading | done | failed
   var editing = false;
   var form = { title: '', category: '', brand: '', price: 0, usage: '', condition: '', desc: '', region: '' };
+  form.vat = ''; form.invoice = null;  // 사업자 물건만
+  var seller = { business: false };    // my_seller() 결과
   var gps = null; // { lat, lng, region } — GPS 로 찾은 동네
   var categoryIds = {};
 
@@ -289,7 +302,8 @@
     if (step === 2) syncShip(); // 가격·규격이 바뀔 때마다 배송비 포함 고정 여부를 다시 봄
     var ok = false;
     if (step === 1) ok = photos.length > 0 && !!form.title.trim() && !!form.category;
-    if (step === 2) ok = (form.price > 0 || allSpecsPriced()) && (!form.shipSep || form.ship > 0);
+    if (step === 2) ok = (form.price > 0 || allSpecsPriced()) && (!form.shipSep || form.ship > 0) &&
+      (!seller.business || (!!form.vat && form.invoice != null));
     if (step === 3) ok = true;
     if (step === 4) ok = !!$('regionInput').value.trim() || !!form.region;
     $('nextBtn').disabled = !ok;
@@ -565,6 +579,51 @@
   });
 
 
+  // ---------- 판매자 구분 + 부가세·세금계산서 ----------
+  //   사업자 인증을 한 회원은 항상 사업자. 개인은 한 번에 5개까지 무료, 사업자는 첫 달 무료 뒤 구독 (DB products_plan_guard 와 같은 규칙)
+  PS.ready.then(async function (user) {
+    if (!user) return;
+    var s = await PS.mySeller();
+    if (!s) return;
+    seller = s;
+    $('taxFields').hidden = !s.business;
+    $('whoField').hidden = s.business;
+    $('whoHint').hidden = false;
+    $('whoHint').textContent = !s.business ? '개인은 한 번에 ' + s.limit + '개까지 무료로 팔 수 있어요 (지금 ' + s.selling + '개)'
+      : s.until ? '사업자 판매 · ' + (s.paid ? '구독' : '무료') + ' ' + new Date(s.until).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' }) + '까지'
+      : '사업자 판매 · 첫 달은 무료예요';
+    // 지난번에 고른 부가세·세금계산서를 그대로
+    if (s.business) {
+      try { var t = JSON.parse(localStorage.getItem('ps_tax') || '{}'); if (PS.VAT[t.vat]) form.vat = t.vat; if (typeof t.invoice === 'boolean') form.invoice = t.invoice; } catch (e) {}
+      renderTax();
+    }
+    if (!s.can_sell) {
+      $('pickView').hidden = true; $('photoView').hidden = true;
+      $('sellerGate').hidden = false;
+      $('sellerGate').innerHTML = '<div class="empty" style="padding:48px 0">' + PS.sticker('inquiry', 120) + (s.business
+        ? '<b>무료 기간이나 구독이 끝났어요</b>' + (PS.noPay ? '지금은 사업자 물건을 새로 올릴 수 없어요. 고객센터로 문의해 주세요.'
+          : '사업자 구독(월 3만 원, 부가세 별도)을 시작하면 물건을 제한 없이 올릴 수 있고, 숨겨진 물건도 다시 보여요.<div style="margin-top:20px"><a class="btn" href="/biz-premium">구독 시작하기</a></div>')
+        : '<b>지금 ' + s.selling + '개를 팔고 있어요</b>개인은 한 번에 ' + s.limit + '개까지 팔 수 있어요. 팔린 물건을 판매완료로 바꾸면 더 올릴 수 있어요.<div style="margin-top:20px"><a class="btn" href="/sales">판매관리로 가기</a></div>') + '</div>';
+      $('footer').hidden = true;
+    }
+    validate();
+  });
+  $('whoChips').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip');
+    if (!b || b.dataset.who !== 'business') return;
+    if (confirm('사업자로 팔려면 사업자 인증이 필요해요.\n사업자등록증을 찍으면 1분이면 끝나요. 지금 인증할까요?')) location.href = '/biz/verify?next=' + encodeURIComponent('/sell');
+  });
+  function mark(box, v) {
+    $(box).querySelectorAll('.chip').forEach(function (c) { var on = c.dataset.v === v; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+  }
+  function renderTax() {
+    mark('vatChips', form.vat); mark('invChips', form.invoice == null ? '' : form.invoice ? '1' : '0');
+    $('vatHint').textContent = form.vat === 'included' ? '위 가격에 부가세 10%가 들어 있어요'
+      : form.vat === 'excluded' ? '사는 사람은 위 가격에 부가세 10%를 더해서 내요' : '위 가격에 부가세가 들어 있는지 골라 주세요';
+  }
+  $('vatChips').addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (b) { form.vat = b.dataset.v; renderTax(); validate(); } });
+  $('invChips').addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (b) { form.invoice = b.dataset.v === '1'; renderTax(); validate(); } });
+
   // ---------- 배송비 (포함 / 별도) ----------
   form.shipSep = false; form.ship = 0;
   var shipWant = false; // 판매자가 직접 고른 값 (true = 별도)
@@ -806,6 +865,10 @@
       status: 'selling'
     };
     if (form.shipSep && form.ship > 0) payload.shipping_fee = form.ship;
+    if (seller.business) {
+      payload.price_vat = form.vat; payload.tax_invoice = form.invoice;
+      try { localStorage.setItem('ps_tax', JSON.stringify({ vat: form.vat, invoice: form.invoice })); } catch (e) {}
+    }
     var optList = form.specs.filter(function (sp) { return sp.name.trim(); });
     if (optList.length > 1) {
       payload.options = optList.map(function (sp) { var nm = sp.name.trim().replace(/[()]/g, ''); return sp.price ? { name: nm, price: sp.price } : { name: nm }; });
@@ -814,7 +877,7 @@
     var res = await sb.from('products').insert(payload).select('id').single();
     // 배송비·규격 컬럼이 아직 없을 때(SQL 실행 전)는 빼고 다시
     if (res.error && (res.error.code === 'PGRST204' || res.error.code === '42703')) {
-      delete payload.shipping_fee; delete payload.options;
+      delete payload.shipping_fee; delete payload.options; delete payload.price_vat; delete payload.tax_invoice;
       res = await sb.from('products').insert(payload).select('id').single();
     }
     // 상태를 안 고른 경우: DB가 아직 빈 값을 막고 있으면(23502) 예전처럼 '괜찮아요'로 저장
@@ -826,7 +889,7 @@
       console.error(res.error);
       btn.disabled = false;
       btn.textContent = '등록하기';
-      PS.toast('등록하지 못했어요. 다시 눌러 주세요');
+      if (!PS.sellBlocked(res.error)) PS.toast('등록하지 못했어요. 다시 눌러 주세요');
       return;
     }
     var productId = res.data.id;
@@ -848,39 +911,6 @@
     if (failed) PS.toast('사진 ' + failed + '장을 못 올렸어요');
     $('viewBtn').href = PS.productUrl(productId);
     go(5);
-    payPrompt();
-  }
-
-  // 안전결제 판매자 신청 안내. '나중에'를 누르면 다시 묻지 않지만,
-  // 사업자가 통신판매업 신고 면제 기준(직전 연도 50회 미만 또는 간이과세자)을 벗어나면 '나중에' 없이 신청하기만
-  async function payPrompt() {
-    if (!PS.SAFE_PAY) return;
-    var r = await sb.rpc('pay_seller_prompt');
-    var p = r.error ? null : r.data;
-    if (!p || p.done) return;
-    var laterKey = 'ps_pay_prompt_later_' + PS.user.id;
-    var later = false;
-    try { later = !!localStorage.getItem(laterKey); } catch (e) {}
-    if (later && !p.must) return;
-    if (p.kind === 'individual') {
-      $('payText').textContent = '정산 계좌만 등록하면 구매자가 가상계좌로 안전하게 결제할 수 있어요. 판매 대금은 구매 확정 뒤 계좌로 들어오고, 거래수수료 ' +
-        PS.INDIVIDUAL_FEE.toLocaleString('ko-KR') + '원을 빼요.';
-    } else if (p.must) {
-      $('payTitle').textContent = '안전결제 판매자 신청이 필요해요';
-      $('payText').textContent = '작년 판다산다 판매가 ' + (p.sales_last_year || 0) + '회이고 간이과세자가 아니라서 통신판매업 신고 면제 기준을 넘었어요. 신고번호를 알려 주세요.';
-    } else {
-      $('payText').textContent = '정산 계좌를 등록하고 통신판매업 신고번호(면제 대상이면 체크)를 알려 주면, 구매자가 카드·간편결제로 바로 결제할 수 있어요. 중개 수수료 ' +
-        Math.round(PS.FEE_RATE * 100) + '%를 정산할 때 빼요.';
-    }
-    $('payLater').hidden = !!p.must;
-    $('paySheet').classList.add('show');
-    $('payBg').classList.add('show');
-    var close = function () { $('paySheet').classList.remove('show'); $('payBg').classList.remove('show'); };
-    $('payLater').onclick = function () {
-      try { localStorage.setItem(laterKey, String(Date.now())); } catch (e) {}
-      close();
-    };
-    $('payBg').onclick = function () { if (!p.must) close(); }; // 꼭 신청해야 하면 바깥을 눌러도 닫히지 않음
   }
 
   go(1);

@@ -58,6 +58,7 @@
   var account = null, accountReady = false; // 정산 받을 계좌 (표가 아직 없으면 안내를 숨김)
   var tab = PS.STATUS[PS.param('tab')] || PS.param('tab') === 'orders' ? PS.param('tab') : 'selling';
   var targetId = null;
+  var hiddenN = 0; // 사업자 구독이 끝나 숨겨진 물건 수
   var day = function (iso) { var d = new Date(iso); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate(); };
   var soldAt = {}; // 판매완료 날짜 (sold_at, 없으면 등록일)
   // 판매완료·주문 내역 검색 (글자 + 기간)
@@ -73,6 +74,8 @@
     var sr = await sb.from('products').select('id,sold_at').eq('seller_profile_id', PS.user.id).eq('status', 'sold');
     soldAt = {};
     if (!sr.error) (sr.data || []).forEach(function (x) { soldAt[x.id] = x.sold_at; });
+    var hr = await sb.from('products').select('id').eq('seller_profile_id', PS.user.id).eq('plan_hidden', true).eq('status', 'selling');
+    hiddenN = hr.error ? 0 : (hr.data || []).length;
     var sum = function (k) { return products.reduce(function (a, p) { return a + (p[k] || 0); }, 0).toLocaleString('ko-KR'); };
     $('stats').innerHTML = '<div><b>' + sum('view_count') + '</b><span>조회수</span></div><div><b>' + sum('like_count') + '</b><span>찜수</span></div><div><b>' + sum('inquiry_count') + '</b><span>채팅수</span></div>';
     orders = await PS.myOrders('seller');
@@ -136,6 +139,8 @@
       $('list').innerHTML = '<div class="empty" style="padding:40px 0">' + PS.icon3d('sell', 80) + msg + '</div>';
       return;
     }
+    if (tab === 'selling' && hiddenN) head = '<div class="payacct need"><div><b>물건 ' + hiddenN + '개가 숨겨져 있어요</b><span>무료 기간이나 구독이 끝났어요. ' + (PS.noPay ? '고객센터로 문의해 주세요' : '구독을 시작하면 바로 다시 보여요') + '</span></div>' +
+      (PS.noPay ? '' : '<a class="btn small" href="/biz-premium">구독하기</a>') + '</div>';
     $('list').innerHTML = head + rows.map(function (p) {
       // 사진·품명을 누르면 규격 수정하기 화면으로
       var html = PS.rowHtml(p).replace('href="' + PS.productUrl(p.id) + '"', 'href="/edit?id=' + encodeURIComponent(p.id) + '"');
@@ -182,7 +187,7 @@
     if (s === 'delete' && !confirm('정말 삭제할까요?')) return;
     var next = s === 'delete' ? 'deleted' : s;
     var res = await sb.from('products').update({ status: next }).eq('id', targetId);
-    if (res.error) { PS.toast('바꾸지 못했어요'); return; }
+    if (res.error) { if (!PS.sellBlocked(res.error)) PS.toast('바꾸지 못했어요'); return; }
     PS.toast(s === 'delete' ? '삭제했어요' : PS.STATUS[s] + '(으)로 바꿨어요');
     if (next !== 'deleted') tab = next;
     load();

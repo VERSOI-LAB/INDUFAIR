@@ -98,14 +98,14 @@
     .bar{left:50%;right:auto;width:calc(var(--app-w) / 2 - 20px);max-width:calc(50vw - 24px);margin:0 0 0 20px;bottom:24px !important;
       border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 28px rgba(0,0,0,.12);padding:12px !important;}
   }
+  .price .vat{font-size:15px;font-weight:600;color:var(--sub);margin-left:8px;}
 </style>
 </head>
 <body>
 <div class="app no-tabbar" id="app">
   <div class="slider-wrap">
     <button class="float-back" id="backBtn" aria-label="뒤로"><i data-icon="back" data-size="24"></i></button>
-    <button type="button" class="float-back" id="shareBtn" aria-label="공유하기" style="left:auto;right:62px" hidden><i data-icon="send" data-size="22"></i></button>
-    <a class="float-back" id="cartLink" href="/cart" aria-label="장바구니" style="left:auto;right:10px" hidden><i data-icon="bag" data-size="22"></i><span class="cart-n" id="cartN" hidden></span></a>
+    <button type="button" class="float-back" id="shareBtn" aria-label="공유하기" style="left:auto;right:10px" hidden><i data-icon="send" data-size="22"></i></button>
     <div class="slider" id="slider"><div class="skeleton" style="flex:0 0 100%;border-radius:0"></div></div>
     <div class="dots" id="dots"></div>
   </div>
@@ -114,10 +114,6 @@
 <div class="bar over-tabbar" id="bar" hidden></div>
 
 <div class="sheet-bg" id="sheetBg"></div>
-<div class="sheet optsheet" id="optSheet" role="dialog" aria-label="주문 담기">
-  <div class="handle"></div>
-  <div id="optBody"></div>
-</div>
 <div class="sheet" id="sheet" role="dialog" aria-label="판매 상태 바꾸기">
   <div class="handle"></div>
   <button class="opt" data-s="selling"><i data-icon3d="sell" data-size="30"></i>판매중</button>
@@ -133,7 +129,6 @@
   var id = PS.idFromUrl('product');
   var product = null;
   var liked = false;
-  var payableSeller = false; // 안전결제로 살 수 있는 판매자인가 (2026-12: 이용 중인 모든 판매자, 서버 pay_seller_ok)
   var sellerTrust = null;     // 판매자 후기 요약·주의 표시
 
   document.getElementById('backBtn').addEventListener('click', function () {
@@ -149,7 +144,7 @@
   async function load() {
     if (!id) return notFound();
     var cols = 'id,title,price,description,brand,condition,usage_period,region,status,seller_profile_id,category_id,created_at,view_count,like_count,inquiry_count,categories(name),product_images(url,sort_order)';
-    var res = await PS.selectProduct(cols, ['options', 'shipping_fee'], id);
+    var res = await PS.selectProduct(cols, ['options', 'shipping_fee', 'price_vat', 'tax_invoice', 'seller_type', 'plan_hidden'], id);
     if (res.error || !res.data || res.data.status === 'deleted') return notFound();
     product = res.data;
     PS.addRecent(product.id);
@@ -159,12 +154,7 @@
 
     var sellerMap = await PS.publicProfiles([product.seller_profile_id]);
     freeMin = (await PS.freeShipMins([product.seller_profile_id]))[product.seller_profile_id] || 0;
-    payableSeller = await PS.canPay(product.seller_profile_id);
     sellerTrust = (await PS.trust([product.seller_profile_id]))[product.seller_profile_id];
-    if (PS.SAFE_PAY) document.getElementById('cartLink').hidden = false;
-    else document.getElementById('shareBtn').style.right = '10px';
-    var cn = PS.cart.count();
-    if (cn && PS.SAFE_PAY) { document.getElementById('cartN').textContent = cn; document.getElementById('cartN').hidden = false; }
     // 조회수: 판매자 본인은 빼고, 같은 브라우저 세션에서는 한 번만
     var viewKey = 'ps_viewed_' + id;
     var seen = false;
@@ -203,6 +193,8 @@
   function renderBody(seller) {
     var p = product;
     var facts = [];
+    if (p.seller_type === 'business') facts.push('<span class="fact"><em>판매자</em>사업자</span>');
+    if (PS.invoiceLabel(p)) facts.push('<span class="fact"><em>세금계산서</em>' + (p.tax_invoice ? '발행 가능' : '발행 안 됨') + '</span>');
     if (p.condition && PS.CONDITIONS[p.condition]) facts.push('<span class="fact"><em>상태</em>' + PS.CONDITIONS[p.condition] + '</span>');
     if (p.usage_period && PS.USAGE[p.usage_period]) facts.push('<span class="fact"><em>사용기간</em>' + PS.USAGE[p.usage_period] + '</span>');
     if (p.brand) facts.push('<span class="fact"><em>만든 곳</em>' + PS.esc(p.brand) + '</span>');
@@ -217,15 +209,15 @@
       '<h1 class="title">' + badge + PS.esc(PS.splitTitle(p.title).name) +
         (PS.splitTitle(p.title).spec ? '<span class="spec">' + PS.esc(PS.splitTitle(p.title).spec) + '</span>' : '') + '</h1>' +
       '<div class="meta">' + PS.esc(p.categories ? p.categories.name : '') + (p.categories ? ' · ' : '') + PS.ago(p.created_at) + '</div>' +
-      '<div class="price">' + PS.priceLabel(p) + '</div>' +
+      '<div class="price">' + PS.priceLabel(p) + (PS.vatLabel(p) && PS.priceLabel(p) !== PS.won(0) ? '<small class="vat">' + PS.vatLabel(p) + '</small>' : '') + '</div>' +
+      (p.plan_hidden ? '<div class="direct-note"><b>지금은 나에게만 보여요</b>무료 기간이나 구독이 끝나서 숨겨졌어요. 구독을 시작하면 다시 보여요.' + (PS.noPay ? '' : ' <a href="/biz-premium" style="text-decoration:underline;font-weight:700">구독하기</a>') + '</div>' : '') +
       '<div class="ship">' + PS.icon('bag', 16) + ' ' + PS.shipLabel(p, freeMin) + '</div>' +
       (PS.options(p).length ? '<div class="opts"><b>규격 ' + PS.options(p).length + '가지</b>' + PS.options(p).map(function (o, i) {
         return '<span>' + PS.esc(o.name) + '<em>' + PS.won(PS.optionPrice(p, i)) + '</em></span>';
       }).join('') + '</div>' : '') +
       (facts.length ? '<div class="facts">' + facts.join('') + '</div>' : '') +
       (p.description ? '<div class="desc">' + PS.esc(p.description) + '</div>' : '') +
-      (payableSeller ? PS.policyHtml(true)
-        : '<div class="direct-note"><b>채팅으로 직접 거래하는 물건이에요</b>' + (PS.SAFE_PAY ? '판다산다 안전결제를 쓰지 않는 판매자예요. 판다산다는 개인과의 직접 거래의 돈을 보관하지 않으니 아래를 꼭 지켜 주세요.' : '판매자와 채팅으로 가격·배송·결제 방법을 정하고 직접 거래해요. 판다산다는 회원 간 거래의 대금을 받거나 보관하지 않으니 아래를 꼭 지켜 주세요.') +
+      ('<div class="direct-note"><b>채팅으로 직접 거래하는 물건이에요</b>' + '판매자와 채팅으로 가격·배송·결제 방법을 정하고 직접 거래해요. 판다산다는 회원 간 거래의 대금을 받거나 보관하지 않으니 아래를 꼭 지켜 주세요.' +
           '<ul style="margin:6px 0 0;padding-left:18px">' + PS.SAFE_TRADE_TIPS.map(function (t) { return '<li>' + PS.esc(t).replace('경찰청 사이버범죄 신고시스템', '<a href="' + PS.CYBER_COP_URL + '" target="_blank" rel="noopener" style="text-decoration:underline">경찰청 사이버범죄 신고시스템</a>') + '</li>'; }).join('') + '</ul></div>') +
       '<div class="stats">채팅 ' + (p.inquiry_count || 0) + ' · 찜 ' + (p.like_count || 0) + ' · 조회 ' + (p.view_count || 0) +
         (PS.user && PS.user.id === p.seller_profile_id ? '' : ' · <button type="button" id="reportSeller" style="color:var(--sub);text-decoration:underline;font-size:inherit">판매자 신고</button>') + '</div>' +
@@ -249,57 +241,16 @@
       var fav = await sb.from('favorites').select('id').eq('product_id', id).eq('profile_id', PS.user.id).maybeSingle();
       liked = !!fav.data;
     }
-    var canBuy = product.status === 'selling' && (product.price > 0 || PS.options(product).some(function (_, i) { return PS.optionPrice(product, i) > 0; })); // 가격 협의(0원)는 문의로
-    var payable = payableSeller; // 안전결제 대상이 아닌 판매자(탈퇴·정지)의 물건은 결제하지 않음
     var heart = '<button class="heart' + (liked ? ' on' : '') + '" id="heartBtn" aria-label="찜하기" aria-pressed="' + liked + '">' + PS.icon3d('heart', 34) + '</button>';
     var open = product.status === 'selling';
-    var canPay = PS.SAFE_PAY && canBuy && payable;
-    // 찜 + 채팅하기(채팅) + 결제하기. 결제할 수 없는 물건은 결제하기를 누르면 이유를 알려 줌
+    // 찜 + 채팅하기. 결제는 받지 않고 채팅으로 정해 직접 거래함
     bar.innerHTML = heart +
-      '<button class="btn white" id="chatBtn"' + (open ? '' : ' disabled') + '>' + PS.icon3d('chat', 24) + ' 채팅하기</button>' +
-      '<button class="btn" id="buyBtn"' + (open ? '' : ' disabled') + '>' + (open ? PS.icon3d('buy', 24) + ' 결제하기' : PS.STATUS[product.status] || '거래 불가') + '</button>';
+      '<button class="btn" id="chatBtn"' + (open ? '' : ' disabled') + '>' + (open ? PS.icon3d('chat', 24) + ' 채팅하기' : PS.STATUS[product.status] || '거래 불가') + '</button>';
     document.getElementById('heartBtn').addEventListener('click', toggleLike);
     document.getElementById('chatBtn').addEventListener('click', startChat);
-    document.getElementById('buyBtn').addEventListener('click', function () {
-      if (!canPay) {
-        PS.toast(!canBuy ? '가격 협의 물건이에요. 채팅하기로 가격을 먼저 정해 주세요'
-          : '지금은 이 판매자의 물건을 결제할 수 없어요. 채팅하기로 거래해 주세요');
-        return;
-      }
-      if (!PS.requireLogin()) return;
-      // 주문 담기: 규격(있으면)·수량 고르고 장바구니 또는 바로 구매
-      order = { opt: null, qty: 1 };
-      var opts = PS.options(product);
-      if (opts.length) {
-        var firstOk = opts.findIndex(function (_, i) { return PS.optionPrice(product, i) > 0; });
-        order.opt = firstOk >= 0 ? firstOk : null;
-      }
-      renderOrder();
-      document.getElementById('optSheet').classList.add('show');
-      sheetBg.classList.add('show');
-    });
   }
 
-  var order = { opt: null, qty: 1 };
   var freeMin = 0;   // 이 판매자 배송비 무료 기준
-  function renderOrder() {
-    var opts = PS.options(product);
-    var unit = order.opt == null ? product.price : PS.optionPrice(product, order.opt);
-    var sub = unit * order.qty;
-    var fee = Number(product.shipping_fee) || 0;
-    var note = !fee ? '배송비 포함' : freeMin > 0
-      ? (sub >= freeMin ? '이 판매자 상품 ' + PS.won(freeMin) + ' 이상이라 배송비 무료!' : '배송비 ' + fee.toLocaleString('ko-KR') + '원 · 이 판매자 상품을 ' + PS.won(freeMin) + ' 이상 같이 사면 무료')
-      : '배송비 ' + fee.toLocaleString('ko-KR') + '원 별도';
-    document.getElementById('optBody').innerHTML = '<div class="ob">' +
-      (opts.length ? '<h3>규격을 골라 주세요</h3>' + opts.map(function (o, i) {
-        var pr = PS.optionPrice(product, i);
-        return '<button class="optrow' + (order.opt === i ? ' on' : '') + '" data-i="' + i + '"' + (pr > 0 ? '' : ' disabled') + '><span>' + PS.esc(o.name) + '</span><em>' + PS.won(pr) + '</em></button>';
-      }).join('') : '<h3>' + PS.esc(PS.splitTitle(product.title).name) + '</h3>') +
-      '<div class="qty"><span style="font-weight:700">수량</span><div><button data-q="-1" aria-label="빼기">−</button><b>' + order.qty + '</b><button data-q="1" aria-label="더하기">+</button></div></div>' +
-      '<div class="sum"><span>상품 금액</span><b>' + sub.toLocaleString('ko-KR') + '원</b></div>' +
-      '<p class="note">' + note + '</p>' +
-      '<div class="two"><button class="btn white" id="goCart"' + (unit > 0 ? '' : ' disabled') + '>장바구니 담기</button><button class="btn" id="goBuy"' + (unit > 0 ? '' : ' disabled') + '>바로 구매</button></div></div>';
-  }
 
   async function toggleLike() {
     if (!PS.requireLogin()) return;
@@ -366,22 +317,7 @@
   var sheet = document.getElementById('sheet');
   var sheetBg = document.getElementById('sheetBg');
   function openSheet() { sheet.classList.add('show'); sheetBg.classList.add('show'); }
-  function closeSheet() { sheet.classList.remove('show'); document.getElementById('optSheet').classList.remove('show'); sheetBg.classList.remove('show'); }
-  document.getElementById('optSheet').addEventListener('click', function (e) {
-    var b = e.target.closest('button');
-    if (!b || b.disabled) return;
-    if (b.dataset.i !== undefined) { order.opt = Number(b.dataset.i); renderOrder(); return; }
-    if (b.dataset.q) { order.qty = Math.max(1, Math.min(999, order.qty + Number(b.dataset.q))); renderOrder(); return; }
-    var optQ = order.opt == null ? '' : '&opt=' + order.opt;
-    if (b.id === 'goBuy') { location.href = '/checkout?id=' + encodeURIComponent(id) + optQ + '&qty=' + order.qty; return; }
-    if (b.id === 'goCart') {
-      PS.cart.add(id, order.opt, order.qty);
-      closeSheet();
-      var cn = PS.cart.count();
-      document.getElementById('cartN').textContent = cn; document.getElementById('cartN').hidden = false;
-      PS.toast('장바구니에 담았어요');
-    }
-  });
+  function closeSheet() { sheet.classList.remove('show'); sheetBg.classList.remove('show'); }
   sheetBg.addEventListener('click', closeSheet);
   sheet.addEventListener('click', async function (e) {
     var opt = e.target.closest('.opt');
@@ -396,7 +332,7 @@
       return;
     }
     var res = await sb.from('products').update({ status: s }).eq('id', id);
-    if (res.error) { PS.toast('바꾸지 못했어요'); return; }
+    if (res.error) { if (!PS.sellBlocked(res.error)) PS.toast('바꾸지 못했어요'); return; }
     product.status = s;
     document.getElementById('statusBtn').textContent = PS.STATUS[s] + ' · 상태 바꾸기';
     PS.toast(PS.STATUS[s] + '(으)로 바꿨어요');
