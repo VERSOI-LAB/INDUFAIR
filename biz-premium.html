@@ -333,12 +333,12 @@
     if (tier === 'free') {
       return '<div class="plan"><div class="top"><b>무료</b>' + (me.tier === 'free' ? '<span class="cur">지금</span>' : '') + '</div>' +
         '<div class="price">0원</div><ul>' +
-        '<li class="no">첫 달이 지나면 사업자 물건은 숨겨져요</li><li>업체 소개 올리기 · 하루 한 번 직접 끌어올리기</li><li>구해요 견적 30일에 3건</li><li>설비 처분 매입 제안 하루 3건 (무료)</li><li class="no">맨 앞 고정 · 매일 자동 끌어올리기</li></ul></div>';
+        '<li class="no">첫 달이 지나면 사업자 물건은 숨겨져요</li><li>업체 소개 올리기 · 하루 한 번 직접 끌어올리기</li><li>구해요 견적 30일에 3건</li><li>설비 처분 매입 제안 하루 3건 (무료)</li><li class="no">동네 업체 맨 앞 고정 · 매일 자동 끌어올리기</li></ul></div>';
     }
     var p = prod(tier + '_' + months), p1 = prod(tier + '_1');
     if (!p || !p1) return '';
     var perMonth = Math.round(p.supply_amount / p.months);
-    var feats = ['물건 <b>제한 없이</b> 올리기', '구해요 견적 <b>무제한</b>', '동네 업체 맨 앞 고정 · 매일 자동 끌어올리기', '추천 물건 ' + MAX_PICKS + '개를 산다 화면 추천순 맨 앞에'];
+    var feats = ['<b>업체 홍보</b>: 산다 화면 "이웃들이 찾는 동네 업체는?" 맨 앞에 고정, 매일 자동 끌어올리기', '물건 <b>제한 없이</b> 올리기', '구해요 견적 <b>무제한</b>', '추천 물건 ' + MAX_PICKS + '개를 산다 화면 추천순 맨 앞에'];
     return '<div class="plan' + (tier === 'pro' ? ' best' : '') + '"><div class="top"><b>Membership 멤버십</b>' +
         (cur ? '<span class="cur">이용 중</span>' : '') + '</div>' +
       '<div class="price">월 ' + money(perMonth) + '<small>부가세 별도</small>' + (p.list_supply > p.supply_amount ? '<s>월 ' + money(p1.supply_amount) + '</s>' : '') + '</div>' +
