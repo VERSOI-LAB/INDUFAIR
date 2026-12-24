@@ -86,8 +86,6 @@ python3 dev-server.py   # http://localhost:8743 (vercel.json 의 clean URL 흉�
 6. 확인: 테스트베드 상태에서 `/admin/billing` › 테스트 입금 (주문의 입금액·코드) → 플랜 적용·계산서 발행까지 되는지. 팝빌 키 없이도 테스트 입금으로 주문 처리까지는 됨 (계산서만 '연동 전'으로 남음)
 7. 이용약관·개인정보처리방침은 **2026-12-04 시행**으로 적어 두었다. 시행 7일 전에 화면에 알리고, 시행일에 배포(또는 날짜를 실제 배포일 + 7일로 고쳐서)
 
-옛 `biz-billing`(토스 자동결제) 함수는 더 이상 부르지 않는다. 배포된 함수는 `supabase functions delete biz-billing` 으로 지워도 된다.
-
 ## 네이버 블로그 글 자동 준비
 네이버는 블로그 글쓰기 API 가 없고, 로봇이 로그인해서 올리면 계정 보호조치·저품질 위험이 커서 **글·이미지는 자동으로 만들고, 올리기는 운영자가 붙여 넣고 예약발행**한다.
 `supabase/migrations/20261128_blog_drafts.sql` + Edge Function `blog-draft` (Verify JWT 끔) + 화면 `/admin/blog`.
@@ -114,8 +112,11 @@ python3 dev-server.py   # http://localhost:8743 (vercel.json 의 clean URL 흉�
 
 ## 사업자 구독 (2026-12-24~)
 - 회원 간 결제는 하지 않는다 (PG 심사도 더 받지 않음). 거래는 채팅으로 정하고 직접 거래. 화면 스위치 `PS.NICEPAY_CLIENT_ID = ''`, 서버는 `20261224_seller_subscription.sql`
-- 사업자 인증을 한 회원이 물건을 팔려면 구독: 월 3만 원(부가세 별도, 입금액 33,000원), 계좌이체만. 첫 달 무료(처음 물건·업체 소개를 올린 날부터 30일, 최소 `billing_settings.seller_plan_from` = 2027-02-01 까지)
+- 사업자 인증을 한 회원이 물건을 팔려면 구독: 월 3만 원(부가세 별도, 입금액 33,000원). 카드 정기결제(토스) 또는 계좌이체. 첫 달 무료(처음 물건·업체 소개를 올린 날부터 30일, 최소 `billing_settings.seller_plan_from` = 2027-02-01 까지)
 - 구독하면 물건·견적 무제한 + 노출 혜택. 끝나면 판매 중 물건이 `plan_hidden` 으로 숨고, 입금 확인되면 다시 보임 (1시간마다 `refresh_seller_products`)
+- 카드 정기결제: Edge Function `biz-billing` (Verify JWT 끔) + `seller_subscriptions`. 켜는 순서: ① 토스 개발자센터의 **API 개별 연동 키**(자동결제 계약된 상점)에서 시크릿 키를 Edge Function 비밀값 `TOSS_SECRET_KEY` 로, ② `update billing_settings set toss_client_key = 'test_ck_...' where id = 1;`. `test_` 면 심사용(등록만 되고 청구 안 함, 계좌이체도 같이 보임), `live_` 면 구독은 카드만. 비우면 계좌이체만
+- 청구는 1시간마다 `biz-billing-cron`, 실패하면 하루 간격 3번. 테스트로 등록한 카드는 live 로 바꾸면 다시 등록해야 함. 환불은 `/admin/billing` 에서 누르면 토스 취소까지
+- 견적권 10장은 1만 원(부가세 별도, 입금액 11,000원), 계좌이체만
 - 개인은 한 번에 5개까지 무료 (`personal_sell_limit()`). 비즈 플랜은 새로 팔지 않음. 아래 표와 안전결제 설명은 예전 기록
 - 물건마다 `price_vat`(부가세 포함·별도), `tax_invoice`(세금계산서 발행 가능 여부): 사업자만
 

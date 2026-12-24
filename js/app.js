@@ -27,9 +27,9 @@
   // 간편 로그인 버튼(카카오·구글)은 Supabase > Authentication > Sign In / Providers 에서 켜면 로그인 화면에 자동으로 나타난다.
   // (login.html 이 /auth/v1/settings 를 읽음) 이 값은 강제로 카카오 버튼을 보이게 할 때만 true
   PS.KAKAO_LOGIN = false;
-  // 회원 간 결제는 하지 않는다 (2026-12-24 종료, PG 심사도 더 받지 않음). 거래는 채팅으로 정하고 당사자끼리 직접.
+  // 회원 간 결제는 하지 않는다 (2026-12-24 종료). 거래는 채팅으로 정하고 당사자끼리 직접.
   //   키를 비워 두면 결제하기·장바구니·판매자 신청·정산 화면이 모두 숨는다. 서버도 20261224_seller_subscription.sql 에서 막음
-  //   회사가 받는 돈은 사업자 구독·견적권·광고뿐이고 계좌이체로 받는다 (20261127_billing.sql)
+  //   회사가 받는 돈은 사업자 구독(카드 정기결제 biz-billing 또는 계좌이체)·견적권·광고(계좌이체)뿐
   PS.NICEPAY_CLIENT_ID = '';
   PS.SAFE_PAY = !!PS.NICEPAY_CLIENT_ID;
   var paySellerCache = {};

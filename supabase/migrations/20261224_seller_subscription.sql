@@ -1,4 +1,4 @@
--- 회원 간 결제 종료 + 사업자 구독 (월 3만 원, 부가세 별도, 계좌이체만)
+-- 회원 간 결제 종료 + 사업자 구독 (월 3만 원, 부가세 별도, 카드 정기결제 또는 계좌이체)
 --   1) 회원 간 거래는 채팅으로 정하고 당사자끼리 직접 거래. PG(나이스페이먼츠)는 더 이상 쓰지 않음
 --   2) 사업자 인증을 한 회원이 물건을 팔려면 구독 필요. 첫 달 무료(처음 올린 날부터 30일), 개인은 무료로 5개까지
 --      약관의 '불리한 변경 30일 전 공지' 때문에 billing_settings.seller_plan_from(2027-02-01) 전에는 모두 무료
@@ -37,6 +37,34 @@ revoke all on public.seller_plans from anon, authenticated;
 grant select on public.seller_plans to authenticated;
 grant all on public.seller_plans to service_role;
 
+-- 카드 정기결제 (토스페이먼츠 자동결제). 청구는 Edge Function biz-billing, 회원마다 하나
+alter table public.billing_settings add column if not exists toss_client_key text not null default '';
+comment on column public.billing_settings.toss_client_key is '토스 API 개별 연동 클라이언트 키(test_ck_/live_ck_, 공개 값). 비면 카드 정기결제 숨김, test 면 심사용. 시크릿 키는 Edge Function 비밀값 TOSS_SECRET_KEY';
+create table if not exists public.seller_subscriptions (
+  profile_id uuid primary key references public.profiles(id) on delete cascade,
+  -- active 이용 중 / past_due 결제 실패, 다시 시도 중 / canceled 해지(남은 기간은 이용) / ended 결제 실패로 끝남
+  status text not null default 'active' check (status in ('active', 'past_due', 'canceled', 'ended')),
+  amount integer not null check (amount > 0),   -- 등록할 때 동의한 월 결제 금액 (부가세 포함)
+  customer_key text not null,
+  billing_key text not null,                    -- 비밀: 사용자에게 읽기 권한 없음
+  card_label text,
+  test boolean not null default false,          -- 테스트 키로 등록한 카드 (청구·혜택 없음)
+  next_charge_at timestamptz,
+  fail_count integer not null default 0,
+  last_error text,
+  agreed_at timestamptz not null default now(),
+  canceled_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists seller_subscriptions_due_idx on public.seller_subscriptions (next_charge_at) where next_charge_at is not null;
+alter table public.seller_subscriptions enable row level security;
+drop policy if exists seller_subscriptions_own on public.seller_subscriptions;
+create policy seller_subscriptions_own on public.seller_subscriptions for select to authenticated using (profile_id = auth.uid());
+revoke all on public.seller_subscriptions from anon, authenticated;
+grant select (profile_id, status, amount, card_label, test, next_charge_at, canceled_at, agreed_at) on public.seller_subscriptions to authenticated;
+grant all on public.seller_subscriptions to service_role;
+
 create or replace function public.start_seller_trial(p_uid uuid)
 returns void language sql security definer set search_path = public as $$
   insert into seller_plans (profile_id, trial_until)
@@ -55,6 +83,11 @@ revoke execute on function public.trial_until(uuid) from anon, authenticated, pu
 create or replace function public.seller_until(p_uid uuid)
 returns timestamptz language sql stable security definer set search_path = public as $$
   select greatest((select greatest(trial_until, paid_until) from seller_plans where profile_id = p_uid),
+                  -- 카드 결제를 다시 시도하는 동안(최대 4일)은 물건을 숨기지 않음
+                  (select greatest(p.trial_until, p.paid_until) + interval '4 days' from seller_plans p
+                     join seller_subscriptions c on c.profile_id = p.profile_id
+                    where p.profile_id = p_uid and c.status in ('active', 'past_due') and not c.test
+                      and greatest(p.trial_until, p.paid_until) <= now()),
                   (select max(greatest(premium_until, plan_until)) from businesses where owner_id = p_uid and status = 'active'));
 $$;
 revoke execute on function public.seller_until(uuid) from anon, authenticated, public;
@@ -73,6 +106,8 @@ $$;
 
 update public.billing_products set name = replace(name, '프로 플랜', '사업자 구독') where tier = 'pro';
 update public.billing_products set active = false where tier = 'biz';
+-- 견적권 10장: 2만 원 → 1만 원 (부가세 별도). 그 뒤에 바꾼 가격은 건드리지 않음
+update public.billing_products set supply_amount = 10000, list_supply = 10000 where code = 'quote_10' and supply_amount = 20000;
 
 -- 3) 물건: 판매자 구분·부가세·세금계산서 ---------------------------------------------------------
 alter table public.products add column if not exists seller_type text;
@@ -387,6 +422,7 @@ language sql stable security definer set search_path = public, auth as $$
     -- 플랜·무료 혜택이 3일 안에 끝남 (정보성: 내가 쓰는 유료 서비스). 이미 연장 주문을 넣었으면 보내지 않음
     select b.owner_id, b.id::text || ':' || to_char(b.premium_until, 'YYYY-MM-DD'),
            jsonb_build_object('business_id', b.id, 'name', b.name, 'until', to_char(b.premium_until at time zone 'Asia/Seoul', 'FMMM월 FMDD일'),
+             'auto', exists (select 1 from seller_subscriptions c where c.profile_id = b.owner_id and c.status in ('active', 'past_due') and not c.test),
              'paid', coalesce(b.plan_until >= b.premium_until, false),
              'tier', case when b.plan_until >= b.premium_until then b.plan_tier end)
       from businesses b
@@ -397,6 +433,7 @@ language sql stable security definer set search_path = public, auth as $$
     -- 업체 소개 없이 물건만 파는 사업자: 무료 기간·구독이 3일 안에 끝남
     select s.profile_id, 'seller:' || to_char(e.until, 'YYYY-MM-DD'),
            jsonb_build_object('name', v.company_name, 'until', to_char(e.until at time zone 'Asia/Seoul', 'FMMM월 FMDD일'),
+             'auto', exists (select 1 from seller_subscriptions c where c.profile_id = s.profile_id and c.status in ('active', 'past_due') and not c.test),
              'paid', coalesce(s.paid_until >= e.until, false), 'tier', 'pro')
       from seller_plans s
       join business_verifications v on v.profile_id = s.profile_id
@@ -453,7 +490,145 @@ $$;
 revoke execute on function public.journey_candidates(text) from anon, authenticated, public;
 grant execute on function public.journey_candidates(text) to service_role;
 
--- 6) 지금 회원 옮기기 ------------------------------------------------------------------------
+-- 6) 카드 정기결제 (Edge Function biz-billing 만 부름) ----------------------------------------------
+alter table public.billing_orders add column if not exists pay_method text not null default 'bank';
+alter table public.billing_orders add column if not exists payment_key text;
+alter table public.billing_orders add column if not exists receipt_url text;
+create unique index if not exists billing_orders_payment_key_idx on public.billing_orders (payment_key) where payment_key is not null;
+
+create or replace function public.order_json(o billing_orders)
+returns jsonb language sql stable as $$
+  select jsonb_build_object('id', o.id, 'order_no', o.order_no, 'business_id', o.business_id, 'product_code', o.product_code, 'item_name', o.item_name,
+    'supply_amount', o.supply_amount, 'vat_amount', o.vat_amount, 'total_amount', o.total_amount, 'depositor_code', o.depositor_code,
+    'status', o.status, 'expires_at', o.expires_at, 'paid_at', o.paid_at, 'applied', o.applied, 'buyer_corp_name', o.buyer_corp_name,
+    'buyer_email', o.buyer_email, 'invoice_status', o.invoice_status, 'invoice_issued_at', o.invoice_issued_at,
+    'pay_method', o.pay_method, 'receipt_url', o.receipt_url,
+    'refund_amount', o.refund_amount, 'refunded_at', o.refunded_at, 'created_at', o.created_at);
+$$;
+
+-- 카드 등록 저장. 무료 기간·구독이 남았으면 그 끝에 첫 결제, 없으면 바로 (charge_now)
+create or replace function public.save_card_subscription(p_profile uuid, p_customer_key text, p_billing_key text, p_card text, p_test boolean)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s seller_plans; u timestamptz; amt integer;
+begin
+  if not exists (select 1 from business_verifications where profile_id = p_profile) then return jsonb_build_object('error', 'need_verify'); end if;
+  perform start_seller_trial(p_profile);
+  select * into s from seller_plans where profile_id = p_profile;
+  u := greatest(s.trial_until, s.paid_until, now());
+  select supply_amount + supply_amount / 10 into amt from billing_products where code = 'pro_1';
+  insert into seller_subscriptions as c (profile_id, amount, customer_key, billing_key, card_label, test, next_charge_at)
+  values (p_profile, amt, p_customer_key, p_billing_key, p_card, p_test, u)
+  on conflict (profile_id) do update set status = 'active', amount = excluded.amount, customer_key = excluded.customer_key, billing_key = excluded.billing_key,
+    card_label = excluded.card_label, test = excluded.test, next_charge_at = excluded.next_charge_at, fail_count = 0, last_error = null,
+    agreed_at = now(), canceled_at = null, updated_at = now();
+  perform sync_seller_plan(p_profile);
+  return jsonb_build_object('next', u, 'charge_now', u <= now() and not p_test);
+end $$;
+revoke execute on function public.save_card_subscription(uuid, text, text, text, boolean) from anon, authenticated, public;
+grant execute on function public.save_card_subscription(uuid, text, text, text, boolean) to service_role;
+
+-- 지금 청구할 구독. 그 사이 계좌이체 등으로 기간이 늘었으면 청구일만 뒤로 미룸
+create or replace function public.due_card_subscriptions(p_test boolean, p_profile uuid default null)
+returns setof seller_subscriptions language plpgsql security definer set search_path = public as $$
+begin
+  update seller_subscriptions c set next_charge_at = greatest(p.trial_until, p.paid_until), updated_at = now()
+    from seller_plans p where p.profile_id = c.profile_id and c.status in ('active', 'past_due')
+     and c.next_charge_at <= now() and greatest(p.trial_until, p.paid_until) > now();
+  if p_test then return; end if;   -- 테스트 키로는 청구하지 않음
+  return query select c.* from seller_subscriptions c
+   where c.status in ('active', 'past_due') and not c.test and c.next_charge_at <= now() and (p_profile is null or c.profile_id = p_profile)
+   order by c.next_charge_at limit 10;
+end $$;
+revoke execute on function public.due_card_subscriptions(boolean, uuid) from anon, authenticated, public;
+grant execute on function public.due_card_subscriptions(boolean, uuid) to service_role;
+
+-- 결제 성공 기록 + 한 달 늘리기. 같은 결제(payment_key)는 한 번만
+create or replace function public.record_card_charge(p_profile uuid, p_payment_key text, p_amount integer, p_receipt text)
+returns jsonb language plpgsql security definer set search_path = public, auth as $$
+declare s seller_plans; p billing_products; v business_verifications; o billing_orders; base timestamptz; till timestamptz; em text; bid uuid; sup integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('card:' || p_profile::text));
+  select * into o from billing_orders where payment_key = p_payment_key;
+  if found then return jsonb_build_object('until', o.applied->>'until', 'already', true); end if;
+  insert into seller_plans (profile_id) values (p_profile) on conflict (profile_id) do nothing;
+  select * into s from seller_plans where profile_id = p_profile for update;
+  select * into p from billing_products where code = 'pro_1';
+  select * into v from business_verifications where profile_id = p_profile;
+  select email into em from auth.users where id = p_profile;
+  select id into bid from businesses where owner_id = p_profile and status = 'active' order by created_at limit 1;
+  -- 등록해 둔 카드로 이어지는 결제는 끝난 시각부터 (결제일이 밀리지 않게). 끝난 뒤에 새로 등록했으면 지금부터
+  base := greatest(s.trial_until, s.paid_until);
+  if base is null or base < now() - interval '4 days' or (base < now() and not exists (select 1 from seller_subscriptions where profile_id = p_profile and agreed_at <= base)) then base := now(); end if;
+  till := base + interval '1 month';
+  update seller_plans set paid_until = till, updated_at = now() where profile_id = p_profile;
+  sup := round(p_amount / 1.1);
+  insert into billing_orders (order_no, profile_id, business_id, product_code, item_name, supply_amount, vat_amount, total_amount, depositor_code, status, expires_at,
+    paid_at, applied, buyer_corp_num, buyer_corp_name, buyer_ceo, buyer_addr, buyer_biz_type, buyer_biz_item, buyer_email, invoice_status, pay_method, payment_key, receipt_url)
+  values (new_order_no(), p_profile, bid, p.code, p.name || ' (정기결제)', sup, p_amount - sup, p_amount, 'CARD', 'paid', now(),
+    now(), jsonb_build_object('tier', 'pro', 'months', 1, 'from', base, 'until', till),
+    coalesce(regexp_replace(v.biz_reg_no, '[^0-9]', '', 'g'), ''), coalesce(v.company_name, ''), coalesce(v.ceo_name, ''), coalesce(v.address, ''), coalesce(v.biz_type, ''), coalesce(v.biz_item, ''), coalesce(em, ''),
+    'canceled', 'card', p_payment_key, p_receipt);   -- 카드 매출전표가 증빙이라 세금계산서는 따로 발행하지 않음
+  update seller_subscriptions set next_charge_at = case when status in ('active', 'past_due') then till end,
+    status = case when status = 'past_due' then 'active' else status end, fail_count = 0, last_error = null, updated_at = now() where profile_id = p_profile;
+  perform sync_seller_plan(p_profile);
+  return jsonb_build_object('until', till);
+end $$;
+revoke execute on function public.record_card_charge(uuid, text, integer, text) from anon, authenticated, public;
+grant execute on function public.record_card_charge(uuid, text, integer, text) to service_role;
+
+-- 결제 실패: 하루 뒤 다시, 3번 실패하면 끝
+create or replace function public.fail_card_charge(p_profile uuid, p_message text, p_final boolean default false)
+returns text language plpgsql security definer set search_path = public as $$
+declare st text;
+begin
+  update seller_subscriptions set fail_count = fail_count + 1, last_error = left(p_message, 300), updated_at = now(),
+    status = case when p_final or fail_count + 1 >= 3 then 'ended' else 'past_due' end,
+    next_charge_at = case when p_final or fail_count + 1 >= 3 then null else now() + interval '1 day' end
+   where profile_id = p_profile and status in ('active', 'past_due') returning status into st;
+  if st is null then return 'none'; end if;
+  perform refresh_seller_products(p_profile);
+  insert into notifications (profile_id, title, content, link)
+  values (p_profile, case when st = 'ended' then '사업자 구독이 끝났어요' else '구독 카드 결제에 실패했어요' end,
+    case when st = 'ended' then '카드 결제가 되지 않아 구독이 끝났어요. 카드를 다시 등록하면 물건이 다시 보여요.' else '내일 다시 결제해 볼게요. 카드를 바꾸려면 구독 화면에서 다시 등록해 주세요.' end, '/biz-premium');
+  return st;
+end $$;
+revoke execute on function public.fail_card_charge(uuid, text, boolean) from anon, authenticated, public;
+grant execute on function public.fail_card_charge(uuid, text, boolean) to service_role;
+
+-- 환불하면 정기결제도 멈춤 (안 그러면 줄어든 기간 끝에 바로 다시 청구됨)
+create or replace function public.stop_card_on_refund()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update seller_subscriptions set status = 'canceled', next_charge_at = null, billing_key = '', canceled_at = now(), updated_at = now()
+   where profile_id = new.profile_id and status in ('active', 'past_due');
+  perform refresh_seller_products(new.profile_id);
+  return new;
+end $$;
+drop trigger if exists billing_orders_stop_card on public.billing_orders;
+create trigger billing_orders_stop_card after update of status on public.billing_orders
+  for each row when (new.status = 'refunded' and old.status <> 'refunded' and new.pay_method = 'card') execute function public.stop_card_on_refund();
+
+-- 탈퇴하면 카드 등록 정보를 지움
+create or replace function public.drop_card_on_withdraw()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from seller_subscriptions where profile_id = new.id;
+  return new;
+end $$;
+drop trigger if exists profiles_drop_card on public.profiles;
+create trigger profiles_drop_card after update of status on public.profiles
+  for each row when (new.status = 'withdrawn') execute function public.drop_card_on_withdraw();
+
+-- 1시간마다, 청구할 구독이 있을 때만 호출
+select cron.unschedule('biz-billing-cron') where exists (select 1 from cron.job where jobname = 'biz-billing-cron');
+select cron.schedule('biz-billing-cron', '20 * * * *', $$
+  select net.http_post(
+    url := 'https://rqjfergjfhcrcuvfuhkm.supabase.co/functions/v1/biz-billing',
+    headers := '{"Content-Type": "application/json"}'::jsonb, body := '{"action": "cron"}'::jsonb, timeout_milliseconds := 5000)
+   where exists (select 1 from public.seller_subscriptions where status in ('active', 'past_due') and not test and next_charge_at <= now());
+$$);
+
+-- 7) 지금 회원 옮기기 ------------------------------------------------------------------------
 -- 이미 돈을 낸 플랜이 있으면 구독으로
 insert into public.seller_plans (profile_id, paid_until)
 select owner_id, max(plan_until) from public.businesses where plan_until > now() group by owner_id

@@ -73,7 +73,7 @@
 
   function orderLine(o) {
     return '<div class="h"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + E(o.buyer_corp_name) + ' · ' + E(o.item_name) + '</span><span>' + money(o.total_amount) + '</span></div>' +
-      '<div class="m">' + E(o.order_no) + ' · 입금자명 ' + E(o.depositor_code) + ' · ' + E(o.buyer_corp_num) + ' · ' + E(o.buyer_email || '메일 없음') + '</div>';
+      '<div class="m">' + E(o.order_no) + (o.pay_method === 'card' ? ' · 카드 정기결제' : ' · 입금자명 ' + E(o.depositor_code)) + ' · ' + E(o.buyer_corp_num) + ' · ' + E(o.buyer_email || '메일 없음') + '</div>';
   }
 
   function render() {
@@ -193,10 +193,16 @@
       var q = (await sb.rpc('admin_refund_quote', { p_order: t.dataset.refund })).data || {};
       var o = (data.recent || []).filter(function (x) { return x.id === t.dataset.refund; })[0];
       var hint = q.supply == null ? '광고는 금액을 직접 정해 주세요' : (q.full ? '7일 안·사용 없음 → 전액' : '기준 금액') + ' 공급가액 ' + money(q.supply) + ' (입금액 ' + money(q.total) + ')';
-      var v = prompt('돌려줄 공급가액(부가세 별도)을 넣어 주세요.\n' + hint + '\n결제 공급가액 ' + money(o.supply_amount) + '\n\n먼저 고객 계좌로 이체한 뒤 기록하세요.', q.supply == null ? '' : String(q.supply));
+      var card = o.pay_method === 'card';
+      var v = prompt('돌려줄 공급가액(부가세 별도)을 넣어 주세요.\n' + hint + '\n결제 공급가액 ' + money(o.supply_amount) + (card ? '\n\n카드 결제라서 확인을 누르면 토스에서 바로 취소되고 정기결제도 멈춰요.' : '\n\n먼저 고객 계좌로 이체한 뒤 기록하세요.'), q.supply == null ? '' : String(q.supply));
       if (!v) return;
       var sup = Number(v.replace(/\D/g, ''));
-      if (!confirm('공급가액 ' + money(sup) + ' + 부가세 = ' + money(sup + Math.floor(sup / 10)) + ' 환불로 기록할까요? 혜택이 줄고 수정세금계산서가 발행돼요.')) return;
+      if (!confirm('공급가액 ' + money(sup) + ' + 부가세 = ' + money(sup + Math.floor(sup / 10)) + (card ? ' 카드 결제를 취소할까요?' : ' 환불로 기록할까요? 혜택이 줄고 수정세금계산서가 발행돼요.'))) return;
+      if (card) {
+        var cr = (await sb.functions.invoke('biz-billing', { body: { action: 'refund', orderId: o.id, supply: sup } })).data || {};
+        PS.toast(cr.ok ? '카드 결제를 취소했어요' : '실패: ' + (cr.message || cr.code || '다시 해 주세요'));
+        return load();
+      }
       var rf = await sb.rpc('admin_refund_order', { p_order: t.dataset.refund, p_supply: sup });
       PS.toast(rf.data === 'ok' ? '환불을 기록했어요' : '실패: ' + rf.data);
       if (rf.data === 'ok') await fn({ action: 'invoice' });

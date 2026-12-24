@@ -64,6 +64,8 @@
   .plan li.no{color:var(--hint);}
   .plan li.no::before{content:'–';background:#F2F2F2;}
   .plan .btn{margin-top:16px;}
+  .agree{display:flex;gap:10px;margin-top:16px;font-size:14px;line-height:1.55;cursor:pointer;}
+  .agree input{width:22px;height:22px;flex-shrink:0;margin:0;accent-color:var(--primary);}
   /* 이용권 */
   .packs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px;}
   .pack{padding:16px;border-radius:16px;border:1.5px solid var(--line);display:flex;flex-direction:column;}
@@ -127,6 +129,8 @@
   var MAX_PICKS = 4;
   var TIER = { free: '무료', pro: '구독', biz: '구독' };
   var me = null, products = [], settings = null, biz = null, notice = null, months = 1, busy = false;
+  var sub = null, cardKey = '', cardLive = false;   // 카드 정기결제 (토스). 키가 비면 계좌이체만, test 키면 심사용
+  var AMOUNT = 33000;
   var myProducts = [], picks = {}, picksReady = false;
 
   var money = function (n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; };
@@ -140,6 +144,8 @@
     me = r.data;
     biz = (me.businesses || []).filter(function (b) { return b.id === bizId; })[0] || (me.businesses || [])[0] || null;
     if (biz) bizId = biz.id;
+    var sr = await sb.from('seller_subscriptions').select('status,amount,card_label,test,next_charge_at').maybeSingle();
+    sub = sr.error ? null : sr.data;
   }
 
   PS.ready.then(async function (user) {
@@ -150,12 +156,91 @@
       load()
     ]);
     products = rs[0].data || []; settings = rs[1].data;
+    cardKey = (settings && settings.toss_client_key) || '';
+    if (!/^(test|live)_ck_/.test(cardKey)) cardKey = '';
+    cardLive = /^live_/.test(cardKey);
+    if (sub && sub.test && cardLive) sub = null;   // 심사 때 테스트로 등록한 카드는 다시 등록해야 함
+    if (prod('pro_1')) AMOUNT = vat(prod('pro_1').supply_amount);
     if (!me) { main.innerHTML = '<div class="empty">' + PS.sticker('working', 120) + '<b>사업자 구독을 준비하고 있어요</b>조금만 기다려 주세요</div>'; return; }
     PS.track('premium_view', { business_id: bizId, tier: me.tier });
+    if (me.verified) await cardReturn();
     if (biz) await loadPicks();
     render();
     watchPending();
   });
+
+  // ---- 카드 정기결제 ----
+  function subOn() { return !!sub && (sub.status === 'active' || sub.status === 'past_due') && !(sub.test && cardLive); }
+  async function callCard(body) {
+    var r = await sb.functions.invoke('biz-billing', { body: body });
+    return r.data || { code: 'failed' };
+  }
+  // 첫 결제일: 무료 기간·구독이 남았으면 그 끝, 처음이면 30일 뒤(최소 seller_plan_from), 다 썼으면 null(바로)
+  function firstCharge() {
+    var ends = [me.trial_until, me.paid_until].filter(Boolean).map(Date.parse);
+    if (ends.length) return new Date(Math.max.apply(null, ends));
+    if (!me.trial_used) return new Date(Math.max(Date.now() + 30 * 86400000, Date.parse((settings && settings.seller_plan_from) || 0) || 0));
+    return null;
+  }
+  // 토스 카드 등록 창에서 돌아왔을 때
+  async function cardReturn() {
+    var authKey = PS.param('authKey'), ck = PS.param('customerKey'), failed = PS.param('cardfail');
+    if (!authKey && !failed) return;
+    var msg = PS.param('message'), code = PS.param('code');
+    history.replaceState(null, '', '/biz-premium');
+    if (failed) { if (code !== 'PAY_PROCESS_CANCELED') notice = { ok: false, text: msg || '카드를 등록하지 못했어요. 다시 해 주세요.' }; return; }
+    var d = await callCard({ action: 'subscribe', authKey: authKey, customerKey: ck });
+    await load();
+    notice = d.ok ? { ok: true, text: d.test ? '테스트로 카드를 등록했어요. 실제로 결제되지 않아요.'
+        : d.charged ? '구독을 시작했어요! ' + day(d.until) + '까지 이용하고, 그날부터 매달 자동으로 결제돼요.'
+        : d.pending ? '카드는 등록했고 결제를 확인하고 있어요. 잠시 후 다시 확인해 주세요.'
+        : '카드를 등록했어요. 첫 결제일은 ' + day(d.next) + '이고, 그 전에 해지하면 결제되지 않아요.' }
+      : { ok: false, text: d.message || (d.code === 'not_configured' ? '카드 정기결제를 준비하고 있어요. 계좌이체로 구독해 주세요.' : '카드를 등록하지 못했어요. 다시 해 주세요.') };
+    if (d.ok && !d.test) PS.track('card_subscribe', { charged: !!d.charged });
+  }
+  function loadToss() {
+    if (window.TossPayments) return Promise.resolve();
+    return new Promise(function (ok, no) {
+      var s = document.createElement('script'); s.src = 'https://js.tosspayments.com/v2/standard'; s.onload = ok; s.onerror = no; document.head.appendChild(s);
+    });
+  }
+  async function startCard(btn) {
+    if (!me.verified) { PS.toast('사업자 인증을 먼저 해 주세요'); return; }
+    if (!$('cardAgree').checked) { PS.toast('자동 결제 안내를 읽고 동의해 주세요'); $('cardAgree').focus(); return; }
+    btn.disabled = true;
+    try {
+      await loadToss();
+      await window.TossPayments(cardKey).payment({ customerKey: PS.user.id }).requestBillingAuth({
+        method: 'CARD', successUrl: location.origin + '/biz-premium', failUrl: location.origin + '/biz-premium?cardfail=1',
+        customerEmail: PS.user.email || undefined, customerName: (PS.profile && PS.profile.name) || undefined
+      });
+    } catch (e) {
+      if (!e || e.code !== 'USER_CANCEL') PS.toast('카드 등록 창을 열지 못했어요');
+    }
+    btn.disabled = false;
+  }
+  async function cancelCard(btn) {
+    if (!confirm('정기결제를 해지할까요?\n남은 기간까지는 그대로 이용하고, 그 뒤로는 결제되지 않아요.')) return;
+    btn.disabled = true;
+    var d = await callCard({ action: 'cancel' });
+    if (!d.ok) { btn.disabled = false; PS.toast('해지하지 못했어요. 잠시 후 다시 해 주세요'); return; }
+    notice = { ok: true, text: '정기결제를 해지했어요. 더 이상 결제되지 않아요.' };
+    await load(); render();
+  }
+  function cardHtml() {
+    if (!cardKey) return '';
+    var on = subOn(), at = firstCharge();
+    var html = cardLive ? '' : '<div class="msg">지금은 결제 심사용 테스트예요. 카드를 등록해도 실제로 결제되지 않아요. 실제 구독은 아래 계좌이체로 신청해 주세요.</div>';
+    if (on) html += '<div class="msg ' + (sub.status === 'past_due' ? 'err' : 'ok') + '">' + (sub.status === 'past_due'
+        ? '카드 결제에 실패해서 다시 시도하고 있어요. 카드를 바꾸면 바로 결제해요.'
+        : '정기결제 이용 중' + (sub.card_label ? ' · ' + PS.esc(sub.card_label) : '') + '<br>다음 결제 ' + day(sub.next_charge_at) + ' · ' + money(sub.amount) + ' (부가세 포함)') + '</div>';
+    html += '<label class="agree"><input type="checkbox" id="cardAgree"><span>' + (at
+        ? '<b>' + day(at.toISOString()) + '까지 무료</b>이고, 그날부터 매달 <b>' + money(AMOUNT) + '</b>(부가세 포함)이 등록한 카드로 자동 결제되는 것에 동의해요.'
+        : '오늘 <b>' + money(AMOUNT) + '</b>(부가세 포함)이 결제되고, 매달 등록한 카드로 자동 결제되는 것에 동의해요.') + ' 이 화면에서 언제든 해지할 수 있어요.</span></label>' +
+      '<button class="btn' + (on ? ' white' : '') + '" type="button" id="cardBtn">' + (on ? '카드 바꾸기' : me.trial_until || !me.trial_used ? '첫 달 무료로 정기결제 등록하기' : '카드로 구독 시작하기') + '</button>' +
+      (on ? '<button class="btn white" type="button" id="cardCancel" style="margin-top:8px">정기결제 해지</button>' : '');
+    return html;
+  }
 
   // 입금 기다리는 주문이 있으면 화면을 보는 동안 30초마다 확인 (자동 확인은 10분 간격)
   var pollTimer = null;
@@ -269,10 +354,10 @@
     return '<div class="plan' + (tier === 'pro' ? ' best' : '') + '"><div class="top"><b>사업자 구독</b>' +
         (cur ? '<span class="cur">이용 중</span>' : '') + '</div>' +
       '<div class="price">월 ' + money(perMonth) + '<small>부가세 별도</small>' + (p.list_supply > p.supply_amount ? '<s>월 ' + money(p1.supply_amount) + '</s>' : '') + '</div>' +
-      '<div class="vat">' + (p.months > 1 ? p.months + '개월 ' : '') + '입금액 <b>' + money(vat(p.supply_amount)) + '</b> (부가세 포함)</div>' +
+      '<div class="vat">' + (p.months > 1 ? p.months + '개월 ' : '') + '결제 금액 <b>' + money(vat(p.supply_amount)) + '</b> (부가세 포함)</div>' +
       '<ul>' + feats.map(function (f) { return '<li><span>' + f + '</span></li>'; }).join('') + '</ul>' +
-      '<button class="btn' + (tier === 'pro' ? '' : ' white') + '" type="button" data-buy="' + p.code + '"' + '' + '>' +
-        (cur ? p.months + '개월 연장하기' : p.months + '개월 구독하기') + '</button></div>';
+      cardHtml() + (cardLive ? '' : '<button class="btn' + (tier === 'pro' && !cardKey ? '' : ' white') + '" type="button" data-buy="' + p.code + '"' + '' + '>' +
+        (cardKey ? '계좌이체로 ' : '') + (cur ? p.months + '개월 연장하기' : p.months + '개월 구독하기') + '</button>') + '</div>';
   }
 
   function packCard(code, desc) {
@@ -292,6 +377,7 @@
       var st = ST[o.status] || [o.status, ''];
       return '<div class="order"><div class="l"><b>' + PS.esc(o.item_name) + '</b><span>' + day(o.paid_at || o.created_at) + ' · ' + PS.esc(o.order_no) + '</span></div>' +
         '<div class="r"><b>' + money(o.total_amount) + '</b><span class="st ' + st[1] + '">' + st[0] + '</span>' +
+        (o.receipt_url && /^https:/.test(o.receipt_url) ? '<a href="' + PS.esc(o.receipt_url) + '" target="_blank" rel="noopener" style="display:block;margin-top:2px;font-size:13px;text-decoration:underline">카드 매출전표</a>' : '') +
         (o.status === 'paid' || o.status === 'refunded' ? '<span style="display:block;margin-top:2px">' + (INV[o.invoice_status] || '') + '</span>' : '') +
         (o.refund_amount ? '<span style="display:block">환불 ' + money(o.refund_amount) + '</span>' : '') + '</div></div>';
     }).join('') + '</div></section>';
@@ -305,10 +391,10 @@
     if (biz && biz.premium_until && picksReady) html += '<section class="sec picks" id="picks">' + picksHtml() + '</section>';
     if (!me.verified) html += '<div class="msg err">사업자 구독은 사업자 인증을 한 뒤에 시작할 수 있어요. 개인은 구독 없이 무료로 팔 수 있어요. <a href="/biz/verify?next=/biz-premium" style="text-decoration:underline">사업자 인증하기</a></div>';
 
-    html += '<section class="sec"><h2>요금</h2><p class="d">표시된 월 요금은 부가세 별도예요. 입금은 부가세 10%를 더한 금액으로 해 주세요. 자동 결제는 없고, 무료 기간에 미리 신청해도 무료 기간이 끝난 뒤부터 이어져요. 구독이 끝나면 올린 물건은 숨겨지고, 다시 구독하면 그대로 보여요.</p>' +
-      '<div class="months" role="tablist" aria-label="기간">' + [1, 3, 12].map(function (m) {
+    html += '<section class="sec"><h2>요금</h2><p class="d">표시된 월 요금은 부가세 별도예요. 결제 금액은 부가세 10%를 더한 금액이에요. 무료 기간에 미리 신청해도 무료 기간이 끝난 뒤부터 이어져요. 구독이 끝나면 올린 물건은 숨겨지고, 다시 구독하면 그대로 보여요.</p>' +
+      (cardLive ? '' : '<div class="months" role="tablist" aria-label="기간">' + [1, 3, 12].map(function (m) {
         return '<button type="button" role="tab" data-months="' + m + '" class="' + (m === months ? 'on' : '') + '" aria-selected="' + (m === months) + '">' + m + '개월' + (m === 12 ? '<em>2달 무료</em>' : '') + '</button>';
-      }).join('') + '</div>' +
+      }).join('') + '</div>') +
       '<div class="plans">' + planCard('pro') + planCard('free') + '</div></section>';
 
     html += '<section class="sec"><h2>이용권</h2><p class="d">구독 없이 무료 견적(30일 3건)을 다 쓴 뒤에 1장씩 써요. 구독 중에는 필요 없어요. 쓴 만큼만 줄고, 기간 제한이 없어요.</p><div class="packs">' +
@@ -318,7 +404,8 @@
 
     // 결제·환불 기준 (이용약관 제17조와 같은 내용)
     html += '<div class="refund"><b>결제·환불 안내</b><ul>' +
-      '<li>계좌이체로만 받아요. 입금이 확인되면 바로 적용되고, 세금계산서(영수)는 사업자 인증 정보로 발행해요.</li>' +
+      (cardKey ? '<li>사업자 구독은 카드 정기결제로 매달 자동 결제돼요. 카드 매출전표가 증빙이라 세금계산서는 따로 발행하지 않아요.</li>' : '') +
+      '<li>견적권' + (cardLive ? '은' : '과 계좌이체 구독은') + ' 입금이 확인되면 바로 적용되고, 세금계산서(영수)를 사업자 인증 정보로 발행해요.</li>' +
       '<li>결제 후 7일 안이고 견적을 하나도 보내지 않았다면 전액 환불해 드려요.</li>' +
       '<li>그 뒤 구독은 이미 시작한 달을 1개월 요금으로 빼고 남은 금액을, 이용권은 쓰지 않은 장수만큼 돌려드려요.</li>' +
       '<li>환불은 고객센터로 요청해 주세요. 환불분은 수정세금계산서로 처리돼요.</li></ul>' +
@@ -328,6 +415,8 @@
 
   main.addEventListener('click', async function (e) {
     var t;
+    if ((t = e.target.closest('#cardBtn'))) { startCard(t); return; }
+    if ((t = e.target.closest('#cardCancel'))) { cancelCard(t); return; }
     if ((t = e.target.closest('[data-months]'))) { months = Number(t.dataset.months); render(); return; }
     if ((t = e.target.closest('[data-pick]')) && !t.disabled) { togglePick(t); return; }
     if ((t = e.target.closest('[data-copy]'))) {
