@@ -134,7 +134,7 @@
       var price = opts.length ? PS.optionPrice(p, x.opt) : p.price;
       if (p.seller_profile_id === user.id) { if (!sellerId) return fail('내가 올린 물건은 살 수 없어요'); continue; }
       if (p.status !== 'selling') { if (!sellerId) return fail('지금은 살 수 없는 물건이에요 (' + (PS.STATUS[p.status] || '판매 종료') + ')'); continue; }
-      if (!(price > 0)) { if (!sellerId) return fail('가격 협의 물건이에요. 문의하기로 가격을 먼저 물어보세요'); continue; }
+      if (!(price > 0)) { if (!sellerId) return fail('가격 협의 물건이에요. 채팅하기로 가격을 먼저 물어보세요'); continue; }
       lines.push({ p: p, opt: opts.length ? x.opt : null, qty: x.qty, price: price, fee: p.shipping_fee || 0 });
     }
     if (!lines.length) return fail('주문할 수 있는 물건이 없어요');
@@ -390,7 +390,7 @@
 
   async function pay() {
     // 나이스페이먼츠 키를 넣기 전에는 주문을 만들지 않고 안내만
-    if (!PS.NICEPAY_CLIENT_ID) { PS.toast('결제는 곧 열려요! 지금은 문의하기로 판매자와 이야기해 주세요'); return; }
+    if (!PS.NICEPAY_CLIENT_ID) { PS.toast('결제는 곧 열려요! 지금은 채팅하기로 판매자와 이야기해 주세요'); return; }
     var btn = $('nextBtn');
     var vbank = payMethod === 'VBANK';
     var rfNo = refund.no.replace(/\D/g, ''), rfHolder = refund.holder.trim();

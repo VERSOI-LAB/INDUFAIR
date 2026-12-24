@@ -254,16 +254,16 @@
     var heart = '<button class="heart' + (liked ? ' on' : '') + '" id="heartBtn" aria-label="찜하기" aria-pressed="' + liked + '">' + PS.icon3d('heart', 34) + '</button>';
     var open = product.status === 'selling';
     var canPay = PS.SAFE_PAY && canBuy && payable;
-    // 찜 + 문의하기(채팅) + 결제하기. 결제할 수 없는 물건은 결제하기를 누르면 이유를 알려 줌
+    // 찜 + 채팅하기(채팅) + 결제하기. 결제할 수 없는 물건은 결제하기를 누르면 이유를 알려 줌
     bar.innerHTML = heart +
-      '<button class="btn white" id="chatBtn"' + (open ? '' : ' disabled') + '>' + PS.icon3d('chat', 24) + ' 문의하기</button>' +
+      '<button class="btn white" id="chatBtn"' + (open ? '' : ' disabled') + '>' + PS.icon3d('chat', 24) + ' 채팅하기</button>' +
       '<button class="btn" id="buyBtn"' + (open ? '' : ' disabled') + '>' + (open ? PS.icon3d('buy', 24) + ' 결제하기' : PS.STATUS[product.status] || '거래 불가') + '</button>';
     document.getElementById('heartBtn').addEventListener('click', toggleLike);
     document.getElementById('chatBtn').addEventListener('click', startChat);
     document.getElementById('buyBtn').addEventListener('click', function () {
       if (!canPay) {
-        PS.toast(!canBuy ? '가격 협의 물건이에요. 문의하기로 가격을 먼저 정해 주세요'
-          : '지금은 이 판매자의 물건을 결제할 수 없어요. 문의하기로 거래해 주세요');
+        PS.toast(!canBuy ? '가격 협의 물건이에요. 채팅하기로 가격을 먼저 정해 주세요'
+          : '지금은 이 판매자의 물건을 결제할 수 없어요. 채팅하기로 거래해 주세요');
         return;
       }
       if (!PS.requireLogin()) return;
