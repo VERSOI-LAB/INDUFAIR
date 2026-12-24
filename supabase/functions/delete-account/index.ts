@@ -3,6 +3,7 @@
 //     카카오·구글 회원은 비밀번호 대신, 10분 안에 그 계정으로 다시 로그인한 세션이면 됨 (아니면 reauth_required)
 //   - 결제 후 수령 완료·정산이 끝나지 않은 거래가 있으면 탈퇴할 수 없음 (orders_in_progress)
 //   - 거래·채팅 기록은 법정 보관 기간 때문에 남기고, 프로필만 '탈퇴한 회원'으로 바꿈
+//     신원 정보는 withdrawn_members 에 따로 보관 (결제 5년, 거래·신고 3년)
 //   - 계정은 soft delete: 다시 로그인할 수 없고, 같은 이메일로 새로 가입할 수 있음
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -69,6 +70,10 @@ Deno.serve(async (req) => {
     .select("id").eq("seller_id", uid).in("status", ["scheduled", "failed"]).limit(1);
   if (sErr) { console.error("settlements", sErr); return json({ code: "failed" }, 500); }
   if (pending && pending.length) return json({ code: "orders_in_progress" }, 409);
+
+  // 거래·결제·신고 기록이 있으면 신원 정보를 따로 보관 (사기 치고 탈퇴하는 경우 대비, 기간이 지나면 자동 삭제). 실패하면 아무것도 지우지 않고 멈춤
+  const { error: aErr } = await admin.rpc("archive_withdrawn_member", { p_uid: uid });
+  if (aErr) { console.error("archive", aErr); return json({ code: "failed", step: "archive" }, 500); }
 
   // 올린 서류(사업자등록증 등)와 프로필 사진 파일. 모두 '내 id/파일이름' 으로 저장되어 있음
   for (const bucket of ["biz-docs", "biz-certs", "avatars"]) {
