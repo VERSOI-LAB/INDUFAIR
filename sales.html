@@ -58,7 +58,7 @@
   var account = null, accountReady = false; // 정산 받을 계좌 (표가 아직 없으면 안내를 숨김)
   var tab = PS.STATUS[PS.param('tab')] || PS.param('tab') === 'orders' ? PS.param('tab') : 'selling';
   var targetId = null;
-  var hiddenN = 0; // 사업자 구독이 끝나 숨겨진 물건 수
+  var hiddenN = 0; // 멤버십이 끝나 숨겨진 물건 수
   var day = function (iso) { var d = new Date(iso); return d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate(); };
   var soldAt = {}; // 판매완료 날짜 (sold_at, 없으면 등록일)
   // 판매완료·주문 내역 검색 (글자 + 기간)

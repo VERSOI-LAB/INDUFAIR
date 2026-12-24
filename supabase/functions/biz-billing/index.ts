@@ -1,4 +1,4 @@
-// 사업자 구독 카드 정기결제 (토스페이먼츠 자동결제, 월 33,000원)
+// 멤버십 카드 정기결제 (토스페이먼츠 자동결제, 월 33,000원)
 //   subscribe: 카드 등록(authKey) → 자동결제 키 발급 → 무료 기간·구독이 남았으면 그 끝에 첫 결제, 없으면 바로 결제   (로그인 필요)
 //   cancel:    해지. 남은 기간은 그대로 이용, 다음 청구 없음                                                  (로그인 필요)
 //   refund:    카드 결제 취소 + 기간 되돌리기                                                             (운영자)
@@ -9,7 +9,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient, SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-const ORDER_NAME = "판다산다 사업자 구독 (1개월)";
+const ORDER_NAME = "판다산다 멤버십 (1개월)";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
     if (!o || o.status !== "paid" || o.pay_method !== "card") return json({ code: "not_paid" });
     if (!Number.isInteger(supply) || supply <= 0 || supply > o.supply_amount) return json({ code: "bad_amount" });
     const c = await toss(secret, "POST", `/v1/payments/${encodeURIComponent(o.payment_key)}/cancel`,
-      { cancelReason: "사업자 구독 환불", cancelAmount: supply + Math.floor(supply / 10) }, `refund_${o.id}`);
+      { cancelReason: "멤버십 환불", cancelAmount: supply + Math.floor(supply / 10) }, `refund_${o.id}`);
     if (!c.ok) return json({ code: "toss_failed", message: c.data?.message || null });
     const { data: done, error } = await asUser.rpc("admin_refund_order", { p_order: o.id, p_supply: supply });
     if (error || done !== "ok") { console.error("refund record", error?.message, done); return json({ code: "record_failed" }); }

@@ -66,9 +66,9 @@
     var day = function (iso) { var d = new Date(iso); return (d.getMonth() + 1) + '.' + d.getDate(); };
     var planLabel = function (id) {
       var p = plan[id];
-      if (p) return '사업자 구독 · ' + day(p.plan_until) + '까지 · 연장하기';
+      if (p) return '멤버십 · ' + day(p.plan_until) + '까지 · 연장하기';
       if (premium[id]) return '무료 혜택 이용 중 · ' + day(premium[id]) + '까지 · 구독 보기';
-      return '사업자 구독 · 매일 자동 끌어올리기 · 견적 무제한';
+      return '멤버십 · 매일 자동 끌어올리기 · 견적 무제한';
     };
     var hideInvite = await PS.inviteHidden();
     main.innerHTML =

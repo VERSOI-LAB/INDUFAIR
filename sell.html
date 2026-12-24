@@ -602,7 +602,7 @@
       $('sellerGate').hidden = false;
       $('sellerGate').innerHTML = '<div class="empty" style="padding:48px 0">' + PS.sticker('inquiry', 120) + (s.business
         ? '<b>무료 기간이나 구독이 끝났어요</b>' + (PS.noPay ? '지금은 사업자 물건을 새로 올릴 수 없어요. 고객센터로 문의해 주세요.'
-          : '사업자 구독(월 3만 원, 부가세 별도)을 시작하면 물건을 제한 없이 올릴 수 있고, 숨겨진 물건도 다시 보여요.<div style="margin-top:20px"><a class="btn" href="/biz-premium">구독 시작하기</a></div>')
+          : '멤버십(월 3만 원, 부가세 별도)을 시작하면 물건을 제한 없이 올릴 수 있고, 숨겨진 물건도 다시 보여요.<div style="margin-top:20px"><a class="btn" href="/biz-premium">구독 시작하기</a></div>')
         : '<b>지금 ' + s.selling + '개를 팔고 있어요</b>개인은 한 번에 ' + s.limit + '개까지 팔 수 있어요. 팔린 물건을 판매완료로 바꾸면 더 올릴 수 있어요.<div style="margin-top:20px"><a class="btn" href="/sales">판매관리로 가기</a></div>') + '</div>';
       $('footer').hidden = true;
     }

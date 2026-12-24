@@ -20,6 +20,24 @@
   .me b{display:block;font-size:20px;font-weight:800;}
   .me span{font-size:14px;color:var(--sub);}
   .me .go{margin-left:auto;color:#BBB;display:flex;}
+  .me-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px;}
+  .me-row.solo{grid-template-columns:minmax(0,1fr);}
+  .me-row .me{margin-bottom:0;min-width:0;}
+  .me b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .me span{white-space:nowrap;}
+  .mship{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;padding:16px 12px;border-radius:20px;border:2px solid var(--primary);background:var(--surface);color:var(--text);text-align:center;}
+  .mship:active{background:var(--primary-light);}
+  .mship b{font-size:20px;font-weight:800;}
+  .mship span{font-size:15px;font-weight:700;color:var(--sub);}
+  @media (max-width:480px){
+    .me-row:not(.solo) .me{gap:10px;padding:16px 12px;}
+    .me-row:not(.solo) .me .avatar{width:44px;height:44px;}
+    .me-row:not(.solo) .me b{font-size:17px;}
+    .me-row:not(.solo) .me span{font-size:13px;}
+    .me-row:not(.solo) .me .go{display:none;}
+    .mship b{font-size:18px;}
+  }
+  @media (max-width:359px){ .me-row:not(.solo) .me{gap:8px;padding:16px 8px;} .me-row:not(.solo) .me .avatar{width:36px;height:36px;} .me-row:not(.solo) .me span{font-size:12px;} }
   .sell-btn{margin-bottom:12px;}
   .quick{grid-template-columns:repeat(3,1fr);}
   .guest{text-align:center;padding:60px 0 40px;}
@@ -59,11 +77,13 @@
     var pr = PS.profile || {};
     var home = PS.getHome();
     main.innerHTML =
-      '<a class="me" href="' + PS.profileUrl(user.id) + '">' +
+      // 왼쪽 반은 내 프로필, 오른쪽 반은 멤버십 (안드로이드 앱에서는 멤버십 없이 프로필만)
+      '<div class="me-row' + (PS.noPay ? ' solo' : '') + '"><a class="me" href="' + PS.profileUrl(user.id) + '">' +
         '<div class="avatar">' + PS.avatarHtml(pr.avatar_url) + '</div>' +
         '<div style="min-width:0"><b>' + PS.esc(pr.name || '이웃') + '</b><span>내 프로필 보기</span></div>' +
         '<span class="go">' + PS.icon('chevron', 20) + '</span>' +
       '</a>' +
+      (PS.noPay ? '' : '<a class="mship" href="/biz-premium"><b>Membership</b><span>멤버십</span></a>') + '</div>' +
       '<a class="btn sell-btn" href="/sell">' + PS.icon3d('camera', 32) + ' 판다 · 새 물건 팔기</a>' +
 
       '<div class="quick">' +
@@ -89,7 +109,6 @@
         row('/rfq?mine=1', 'search', '구해요 · 설비 처분 · 받은 제안') +
         row('/price', 'scan', '내 물건 가격 찾기') +
         row('/my-biz', 'receipt', '업체 소개 관리') +
-        (PS.noPay ? '' : row('/biz-premium', 'receipt', '사업자 구독')) +
         (PS.SAFE_PAY ? row('/pay-seller', 'receipt', '안전결제 판매자', '<span style="margin-left:auto;font-size:14px;color:var(--sub)" id="payState"></span>') : '') +
         row('/shipping', 'bag', '배송비 설정') +
       '</section>' +

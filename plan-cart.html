@@ -72,7 +72,7 @@
   function render() {
     var list = PLAN.items().map(function (c) { return products.filter(function (p) { return p.code === c && (p.kind === 'plan' || p.kind === 'pack'); })[0]; }).filter(Boolean);
     if (!list.length) {
-      main.innerHTML = '<div class="empty" style="padding-top:48px">' + PS.icon3d('buy', 96) + '<b>장바구니가 비어 있어요</b>사업자 구독이나 견적권을 담아 보세요<div style="margin-top:20px"><a class="btn" href="/biz-premium">상품 보러 가기</a></div></div>';
+      main.innerHTML = '<div class="empty" style="padding-top:48px">' + PS.icon3d('buy', 96) + '<b>장바구니가 비어 있어요</b>멤버십이나 견적권을 담아 보세요<div style="margin-top:20px"><a class="btn" href="/biz-premium">상품 보러 가기</a></div></div>';
       return;
     }
     var p = list.filter(function (x) { return x.code === picked; })[0] || list[0];
