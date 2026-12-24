@@ -4,6 +4,8 @@ Disallow: /mypage
 Disallow: /settings
 Disallow: /cart
 Disallow: /checkout
+Disallow: /plan-cart
+Disallow: /plan-order
 Disallow: /pay-success
 Disallow: /pay-fail
 Disallow: /purchases

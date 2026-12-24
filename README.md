@@ -22,7 +22,9 @@
 | `/unsubscribe` | `unsubscribe.html` | 이메일 수신거부 (메일의 링크, 로그인 없이) |
 | `/events`, `/events/:id` | `support.html` | 교육·세미나·전시회·설명회 (기업마당 행사정보, 같은 함수가 같이 수집) |
 | `/pay-seller` | `pay-seller.html` | 안전결제 판매자 신청 (사업자 인증 + 통신판매업 신고 확인) |
-| `/biz-premium?id=` | `biz-premium.html` | 사업자 구독·견적권 주문, 입금 안내, 결제 내역, 추천 물건 고르기 |
+| `/biz-premium?id=` | `biz-premium.html` | 사업자 구독·견적권 상품 고르기, 입금 안내, 결제 내역, 카드 바꾸기·해지, 추천 물건 고르기 |
+| `/plan-cart` | `plan-cart.html` | 구독·견적권 장바구니 (브라우저에 저장, `js/plan.js`) |
+| `/plan-order?item=` | `plan-order.html` | 구독·견적권 주문서(결제 수단·환불 기준·동의) → 카드 등록 또는 계좌이체 주문 |
 | `/admin/billing` | `billing-admin.html` | 운영자: 입금 확인·연결, 세금계산서 재발행, 환불, 광고 등록·계약 주문, 광고 문의 |
 | `/ads` | `ads.html` | 광고 안내 + 문의 양식 |
 | `/admin/blog` | `blog-admin.html` | 운영자: 네이버 블로그 글 (자동으로 만든 글·AI 이미지 확인, 제목 고르기, 서식 그대로 복사, 발행 기록, 주제 창고) |

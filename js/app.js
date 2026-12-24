@@ -1233,7 +1233,7 @@
   if (/^\/(index(\.html)?)?$|^\/(product|business|biz\/(?!new|verify)|profile)/.test(location.pathname)) document.documentElement.classList.add('pc-wide');
 
   // PC 에서 홈과 같은 좌우 여백(내용 폭 70%)을 쓰는 페이지: 채팅·마이와 마이 하위 화면, 결제, 물건 수정 (app.css 의 html.pc-70)
-  if (/^\/(chat|mypage|sales|purchases|favorites|recent|keywords|support|events|community|settings|neighborhood|price|shipping|cart|checkout|edit|pay-seller|my-biz|biz-premium|biz-new|biz-verify|biz\/(new|verify))(\/|\.html|$)/.test(location.pathname)) document.documentElement.classList.add('pc-70');
+  if (/^\/(chat|mypage|sales|purchases|favorites|recent|keywords|support|events|community|settings|neighborhood|price|shipping|cart|checkout|edit|pay-seller|my-biz|biz-premium|plan-cart|plan-order|biz-new|biz-verify|biz\/(new|verify))(\/|\.html|$)/.test(location.pathname)) document.documentElement.classList.add('pc-70');
 
   // ---- 하단 탭바 ----
   var TABS = [
@@ -1417,7 +1417,7 @@
   PS.noPay = PS.inApp === 'android';
   if (PS.noPay) {
     document.documentElement.classList.add('no-pay');
-    if (/^\/(pricing|biz-premium)(\.html)?\/?$/.test(location.pathname)) {
+    if (/^\/(pricing|biz-premium|plan-cart|plan-order)(\.html)?\/?$/.test(location.pathname)) {
       var npApp = document.querySelector('.app');
       if (npApp) npApp.innerHTML = '<header class="topbar"><a class="back" href="/my-biz" aria-label="업체 소개 관리로">' + PS.icon('back', 24) + '</a><h1>업체 서비스</h1></header>' +
         '<main class="page"><div class="empty" style="padding:48px 0"><b>이 화면은 앱에서 열 수 없어요</b><span>업체 소개, 견적·매입 제안 보내기는 앱에서 그대로 쓸 수 있어요.</span></div>' +
