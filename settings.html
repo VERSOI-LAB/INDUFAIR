@@ -171,10 +171,33 @@
     orders_in_progress: '아직 끝나지 않은 거래가 있어요. 구매 확정과 정산이 끝난 뒤에 탈퇴할 수 있어요',
     login_required: '다시 로그인한 뒤 시도해 주세요'
   };
-  // 탈퇴는 비밀번호를 한 번 더 입력해야 진행
+  // 탈퇴는 본인 확인을 한 번 더: 비밀번호, 또는 카카오·구글 계정으로 다시 로그인 (10분 안에 '탈퇴하기'를 눌러야 함)
+  //   다시 로그인하면 /login 을 거쳐 /settings?withdraw=1 로 돌아온다
+  var SOCIAL = { kakao: '카카오', google: '구글' };
+  var RE_KEY = 'ps_withdraw';
+  function providers() { return ((PS.user && PS.user.app_metadata) || {}).providers || []; }
+  async function reauth(provider) {
+    try { localStorage.setItem(RE_KEY, JSON.stringify({ id: PS.user.id, at: Date.now() })); } catch (e) {}
+    var r = await sb.auth.signInWithOAuth({ provider: provider, options: {
+      redirectTo: location.origin + '/login?next=' + encodeURIComponent('/settings?withdraw=1'), queryParams: { prompt: 'select_account' } } });
+    if (r.error) $('wdErr').textContent = SOCIAL[provider] + ' 로그인을 열지 못했어요. 잠시 후 다시 해 주세요';
+  }
+  if (PS.param('withdraw')) {
+    history.replaceState(null, '', location.pathname);
+    PS.ready.then(function (user) {
+      var mark = null;
+      try { mark = JSON.parse(localStorage.getItem(RE_KEY)); localStorage.removeItem(RE_KEY); } catch (e) {}
+      if (!user || !mark || Date.now() - mark.at > 600000) return;
+      if (mark.id !== user.id) return PS.toast('탈퇴하려던 계정과 다른 계정으로 로그인했어요. 탈퇴할 계정으로 다시 로그인해 주세요');
+      openWithdraw(true);
+    });
+  }
   var sh = null, shBg = null;
   function closeSheet() { if (sh) { sh.classList.remove('show'); shBg.classList.remove('show'); } }
-  $('withdrawBtn').addEventListener('click', function () {
+  $('withdrawBtn').addEventListener('click', function () { if (PS.user) openWithdraw(false); });
+  function openWithdraw(verified) {
+    var social = verified ? [] : Object.keys(SOCIAL).filter(function (p) { return providers().indexOf(p) !== -1; });
+    var usePw = !verified && (!social.length || providers().indexOf('email') !== -1);
     if (!sh) {
       shBg = document.createElement('div'); shBg.className = 'sheet-bg';
       sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-label', '회원 탈퇴');
@@ -185,21 +208,25 @@
       '<h3 style="font-size:20px;font-weight:800">정말 탈퇴할까요?</h3>' +
       '<p style="color:var(--sub);font-size:15px;line-height:1.6;margin-top:6px">올린 물건과 업체 소개가 모두 내려가고, 내 정보는 지워져요. <b style="color:var(--danger)">되돌릴 수 없어요.</b></p>' +
       '<form id="wdForm" style="margin-top:16px">' +
-        '<label for="wdPw" style="display:block;font-size:15px;font-weight:700;margin-bottom:6px">본인 확인을 위해 비밀번호를 입력해 주세요</label>' +
-        '<input type="password" id="wdPw" class="input" autocomplete="current-password" placeholder="비밀번호" required style="width:100%;height:52px;padding:0 16px;border:1.5px solid var(--line);border-radius:12px;font-size:17px">' +
+        (verified ? '<p style="font-size:15px;font-weight:700">본인 확인이 끝났어요. 아래를 누르면 바로 탈퇴돼요.</p>' : '') +
+        (social.length ? '<p style="font-size:15px;font-weight:700;line-height:1.5">본인 확인을 위해 가입한 계정으로 한 번 더 로그인해 주세요</p>' +
+          social.map(function (p) { return '<button type="button" class="btn" data-re="' + p + '" style="margin-top:10px">' + SOCIAL[p] + '로 본인 확인하기</button>'; }).join('') : '') +
+        (usePw ? '<label for="wdPw" style="display:block;font-size:15px;font-weight:700;margin:' + (social.length ? '18px' : '0') + ' 0 6px">' + (social.length ? '또는 비밀번호를 입력해 주세요' : '본인 확인을 위해 비밀번호를 입력해 주세요') + '</label>' +
+        '<input type="password" id="wdPw" class="input" autocomplete="current-password" placeholder="비밀번호" required style="width:100%;height:52px;padding:0 16px;border:1.5px solid var(--line);border-radius:12px;font-size:17px">' : '') +
         '<p id="wdErr" role="alert" style="color:var(--danger);font-size:14px;margin-top:8px;min-height:20px"></p>' +
-        '<button type="submit" class="btn danger" id="wdGo" style="margin-top:4px">탈퇴하기</button>' +
+        (usePw || verified ? '<button type="submit" class="btn danger" id="wdGo" style="margin-top:4px">탈퇴하기</button>' : '') +
         '<button type="button" class="btn white" id="wdCancel" style="margin-top:10px">취소</button>' +
       '</form>';
     shBg.classList.add('show'); sh.classList.add('show');
-    setTimeout(function () { $('wdPw').focus(); }, 150);
+    if (usePw && !social.length) setTimeout(function () { $('wdPw').focus(); }, 150);
+    sh.querySelectorAll('[data-re]').forEach(function (b) { b.onclick = function () { reauth(b.dataset.re); }; });
     $('wdCancel').onclick = closeSheet;
-    $('wdForm').onsubmit = function (e) { e.preventDefault(); withdraw($('wdPw').value); };
-  });
+    $('wdForm').onsubmit = function (e) { e.preventDefault(); if (verified) withdraw(null); else if (usePw) withdraw($('wdPw').value); };
+  }
 
   async function withdraw(password) {
     var btn = $('wdGo'), err = $('wdErr');
-    if (!password) { err.textContent = '비밀번호를 입력해 주세요'; return; }
+    if (password === '') { err.textContent = '비밀번호를 입력해 주세요'; return; } // null: 카카오·구글로 본인 확인을 마침
     btn.disabled = true; btn.textContent = '확인하는 중…'; err.textContent = '';
     var code = 'failed';
     try {
@@ -207,13 +234,14 @@
       var res = await fetch(PS.FUNCTIONS_URL + '/delete-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-        body: JSON.stringify({ password: password })
+        body: JSON.stringify(password ? { password: password } : {})
       });
       var out = await res.json().catch(function () { return {}; });
       code = out.ok ? null : (out.code || 'failed');
     } catch (e) {}
     if (code) {
       btn.disabled = false; btn.textContent = '탈퇴하기';
+      if (code === 'reauth_required') { openWithdraw(false); $('wdErr').textContent = '본인 확인한 지 오래됐어요. 다시 확인해 주세요'; return; }
       if (code === 'wrong_password' || code === 'password_required') { err.textContent = '비밀번호가 맞지 않아요. 다시 입력해 주세요'; $('wdPw').select(); return; }
       if (code === 'too_many_tries') { err.textContent = '여러 번 틀렸어요. 잠시 후 다시 해 주세요'; return; }
       closeSheet();
