@@ -186,7 +186,7 @@ p{margin:0;}
 .search input{flex:1;border:none;background:none;font-size:18px;min-width:0;}
 .search input:focus{outline:none;}
 .search .si{font-size:20px;}
-/* 검색창 왼쪽 노란 구독 버튼 (홈·상점). PC 는 상단 헤더의 .tb-sub */
+/* 검색창 왼쪽 노란 구독 버튼 (홈에만). PC 는 상단 헤더의 .tb-sub */
 .search-row{display:flex;gap:8px;}
 .search-row .search{flex:1;min-width:0;}
 .sub-btn{display:flex;align-items:center;justify-content:center;flex-shrink:0;height:56px;padding:0 18px;border-radius:16px;background:var(--primary);color:var(--text);font-size:17px;font-weight:800;}
@@ -349,7 +349,8 @@ p{margin:0;}
   .tabbar .tb-logo img{height:22px;width:auto;}
   .tabbar .tb-sub{display:flex;margin-left:auto;padding:0 20px;border-radius:22px;background:var(--primary);color:var(--text);font-weight:800;white-space:nowrap;}
   .tabbar .tb-sub:hover{background:var(--primary-press);}
-  .tabbar .tb-search{display:flex;margin-left:8px;flex:0 1 320px;width:320px;min-width:0;height:44px;padding:0 16px;border-radius:22px;}
+  .tabbar .tb-search{display:flex;margin-left:auto;flex:0 1 320px;width:320px;min-width:0;height:44px;padding:0 16px;border-radius:22px;}
+  .tabbar .tb-sub + .tb-search{margin-left:8px;}
   html.no-pay .tabbar .tb-search{margin-left:auto;} /* 앱에서는 구독 버튼이 없음 */
   .tabbar .tb-search input{font-size:16px;}
 

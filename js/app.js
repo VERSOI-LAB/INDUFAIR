@@ -1255,7 +1255,7 @@
       return '<a href="' + t.href + '" class="' + (t.key === active ? 'on' : '') + '"' + (t.key === active ? ' aria-current="page"' : '') + '>' +
         '<span class="ti" aria-hidden="true">' + PS.icon3d(t.icon, 30) + '</span>' + t.label +
         (t.key === 'chat' ? '<span class="dot" id="chatDot"></span>' : '') + '</a>';
-    }).join('') + '<a class="tb-sub" href="/biz-premium">구독</a>' + (active === 'buy' && location.pathname === '/buy' ? '' :
+    }).join('') + (/^\/(index(\.html)?)?$/.test(location.pathname) ? '<a class="tb-sub" href="/biz-premium">구독</a>' : '') + (active === 'buy' && location.pathname === '/buy' ? '' :
       '<form class="search tb-search" action="/buy" role="search"><span aria-hidden="true" style="display:flex">' + PS.icon('search', 18) + '</span>' +
       '<input name="q" type="search" placeholder="무엇을 찾으시나요?" autocomplete="off" aria-label="검색어"></form>');
     document.body.appendChild(nav);

@@ -28,7 +28,6 @@
 
   /* 상단 검색 */
   .top{position:fixed;top:0;left:0;right:0;max-width:var(--app-w);margin:0 auto;z-index:30;padding:calc(12px + env(safe-area-inset-top)) 16px 0;pointer-events:none;}
-  .top .sub-btn{pointer-events:auto;box-shadow:0 4px 16px rgba(0,0,0,.12);}
   .top .search{pointer-events:auto;background:var(--surface);box-shadow:0 4px 16px rgba(0,0,0,.12);}
   .top .clear{width:32px;height:32px;border-radius:50%;background:#E5E5E5;color:var(--sub);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
 
@@ -123,7 +122,6 @@
 
     /* 왼쪽 위: 검색창 + 대분류 */
     .top{position:static;grid-column:1;grid-row:1;width:auto;max-width:none;margin:0;padding:0;pointer-events:auto;}
-    .top .sub-btn{display:none;} /* PC 는 위쪽 헤더에 구독 버튼이 있음 */
     .top .search{height:64px;padding:0 22px;border-radius:20px;box-shadow:none;background:#F2F2F2;}
     .top .search input{font-size:19px;}
     .sheet-head{grid-column:1;grid-row:2;display:flex;padding:16px 0 0;cursor:default;touch-action:auto;}
@@ -169,14 +167,11 @@
   <button type="button" class="fbtn map-close" id="mapClose" aria-label="지도 작게 되돌리기"><i data-icon="close" data-size="22"></i></button>
 
   <div class="top">
-    <div class="search-row">
-    <a class="sub-btn" href="/biz-premium">구독</a>
     <form class="search" id="searchForm" role="search">
       <span class="si" aria-hidden="true" style="display:flex"><i data-icon3d="search" data-size="26"></i></span>
       <input id="q" type="search" placeholder="무엇을 찾으시나요?" enterkeyhint="search" autocomplete="off" aria-label="검색어">
       <button type="button" class="clear" id="clearQ" hidden aria-label="검색어 지우기"><i data-icon="close" data-size="16"></i></button>
     </form>
-    </div>
   </div>
 
   <section class="sheet2" id="sheet" aria-label="물건 목록">
