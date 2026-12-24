@@ -225,20 +225,22 @@ Deno.serve(async (req) => {
     for (const c of (cands || []) as Cand[]) {
       const m = j.build(c.data || {});
       if (!m) { skip("no_content"); continue; }
-      if (j.kind !== "legal") {
+      // 정기결제 예정 안내는 약관에서 약속한 알림이라 횟수 제한·수신 설정과 상관없이 보냄
+      const must = j.kind === "legal" || (j.key === "premium_expiring" && c.data?.auto === true);
+      if (!must) {
         if ((today.get(c.profile_id) || 0) >= DAY_CAP) { skip("day_cap"); continue; }
         if ((week.get(c.profile_id) || 0) >= WEEK_CAP) { skip("week_cap"); continue; }
       }
       const canPush = j.kind !== "ads" || c.ads_push;
       const canEmail = emailOn && !!c.email && m.email !== false &&
-        (j.kind === "ads" ? c.ads_email : j.kind === "info" ? c.info_email : true);
+        (must || (j.kind === "ads" ? c.ads_email : c.info_email));
       if (!canPush && !canEmail) { skip("no_consent"); continue; }
 
       const title = (j.kind === "ads" ? "(광고) " : "") + m.title;
       const url = SITE + withJm(m.path, j.key);
       if (dry) {
         preview.push({ journey: j.key, profile_id: c.profile_id, ref: c.ref, title, body: m.body, url, push: canPush, email: canEmail });
-        rep.sent++; if (j.kind !== "legal") bump(c.profile_id);
+        rep.sent++; if (!must) bump(c.profile_id);
         continue;
       }
 
@@ -266,7 +268,7 @@ Deno.serve(async (req) => {
       await admin.from("marketing_events").insert({ profile_id: c.profile_id, name: "journey_sent", path: m.path, props: { journey: j.key, push, email } });
       if (j.key === "consent_reconfirm") await admin.from("marketing_consents").update({ reconfirmed_at: new Date().toISOString() }).eq("profile_id", c.profile_id);
       rep.sent++; rep.push += push; rep.email += email ? 1 : 0;
-      if (j.kind !== "legal") bump(c.profile_id);
+      if (!must) bump(c.profile_id);
     }
   }
 
